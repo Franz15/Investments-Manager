@@ -8,6 +8,7 @@ import SubAccount from '../models/SubAccount.js';
 import Account from '../models/Account.js';
 import Debt from '../models/Debt.js';
 import { authenticateToken } from '../middleware/authMiddleware.js';
+import { normalizeSplits, categoryParts, categoryMatch } from '../services/transactionSplits.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const uploadsDir = path.join(__dirname, '..', 'uploads', 'transactions');
@@ -78,7 +79,8 @@ router.get('/', async (req, res) => {
     }
 
     if (category) {
-      query.category = category;
+      // $and: accountId ya puede ocupar query.$or
+      query.$and = [categoryMatch(category)];
     }
 
     // Filtro por negocio: "null" o "" = personal, ID = negocio específico
@@ -199,14 +201,16 @@ router.get('/statistics/summary', async (req, res) => {
     const byCategory = {};
     transactions.forEach((t) => {
       if (t.type === 'expense' || t.type === 'income') {
-        if (!byCategory[t.category]) {
-          byCategory[t.category] = { income: 0, expense: 0 };
-        }
-        if (t.type === 'income') {
-          byCategory[t.category].income += t.amount;
-        } else {
-          byCategory[t.category].expense += t.amount;
-        }
+        categoryParts(t).forEach((p) => {
+          if (!byCategory[p.category]) {
+            byCategory[p.category] = { income: 0, expense: 0 };
+          }
+          if (t.type === 'income') {
+            byCategory[p.category].income += p.amount;
+          } else {
+            byCategory[p.category].expense += p.amount;
+          }
+        });
       }
     });
 
@@ -380,20 +384,22 @@ router.get('/statistics/by-category', async (req, res) => {
 
     const categoryStats = {};
     transactions.forEach((t) => {
-      if (!categoryStats[t.category]) {
-        categoryStats[t.category] = {
-          category: t.category,
-          income: 0,
-          expenses: 0,
-          count: 0,
-        };
-      }
-      if (t.type === 'income') {
-        categoryStats[t.category].income += t.amount;
-      } else if (t.type === 'expense') {
-        categoryStats[t.category].expenses += t.amount;
-      }
-      categoryStats[t.category].count += 1;
+      categoryParts(t).forEach((p) => {
+        if (!categoryStats[p.category]) {
+          categoryStats[p.category] = {
+            category: p.category,
+            income: 0,
+            expenses: 0,
+            count: 0,
+          };
+        }
+        if (t.type === 'income') {
+          categoryStats[p.category].income += p.amount;
+        } else if (t.type === 'expense') {
+          categoryStats[p.category].expenses += p.amount;
+        }
+        categoryStats[p.category].count += 1;
+      });
     });
 
     const result = Object.values(categoryStats).map((stat) => ({
@@ -431,15 +437,24 @@ router.get('/statistics/by-tag', async (req, res) => {
       if (endDate) query.date.$lte = new Date(endDate);
     }
 
-    // Only load transactions that have at least one tag
-    const transactions = await Transaction.find({ ...query, 'tags.0': { $exists: true } });
+    // Only load transactions that have at least one tag (own or in a split part)
+    const transactions = await Transaction.find({
+      ...query,
+      $or: [{ 'tags.0': { $exists: true } }, { 'splits.tags.0': { $exists: true } }],
+    });
 
     const tagStats = {};
     transactions.forEach((t) => {
-      (t.tags || []).forEach((tag) => {
+      const amountByTag = {};
+      categoryParts(t).forEach((p) => {
+        p.tags.forEach((tag) => {
+          amountByTag[tag] = (amountByTag[tag] || 0) + p.amount;
+        });
+      });
+      Object.entries(amountByTag).forEach(([tag, amount]) => {
         if (!tagStats[tag]) tagStats[tag] = { tag, income: 0, expenses: 0, count: 0 };
-        if (t.type === 'income') tagStats[tag].income += t.amount;
-        else if (t.type === 'expense') tagStats[tag].expenses += t.amount;
+        if (t.type === 'income') tagStats[tag].income += amount;
+        else if (t.type === 'expense') tagStats[tag].expenses += amount;
         tagStats[tag].count += 1;
       });
     });
@@ -489,6 +504,13 @@ router.get('/:id', async (req, res) => {
 // POST crear nueva transacci?n
 router.post('/', async (req, res) => {
   try {
+    // FEAT-39: partes opcionales al crear, mismas reglas que PUT /:id/splits
+    if (req.body.splits !== undefined) {
+      const { splits, error } = normalizeSplits(req.body.splits, req.body.amount);
+      if (error) return res.status(400).json({ message: error });
+      req.body.splits = splits;
+    }
+
     let targetSubAccount = null;
 
     // Si se proporciona subAccount, usarla directamente
@@ -591,6 +613,20 @@ router.put('/:id', async (req, res) => {
     });
     if (!oldTransaction) {
       return res.status(404).json({ message: 'Transacción no encontrada' });
+    }
+
+    // FEAT-39: las partes solo se cambian en PUT /:id/splits
+    if (req.body.splits !== undefined) {
+      return res.status(400).json({ message: 'Usa PUT /transactions/:id/splits para dividir' });
+    }
+    if (
+      oldTransaction.splits?.length &&
+      req.body.amount !== undefined &&
+      Math.round(parseFloat(req.body.amount) * 100) !== Math.round(oldTransaction.amount * 100)
+    ) {
+      return res
+        .status(400)
+        .json({ message: 'Desdivide el movimiento antes de cambiar su importe' });
     }
 
     // Valores nuevos (o los antiguos si no se proporcionaron)
@@ -739,6 +775,39 @@ router.put('/:id', async (req, res) => {
     }
 
     res.json(transaction);
+  } catch (error) {
+    res.status(400).json({ message: error.message });
+  }
+});
+
+// PUT dividir un movimiento en partes por categoría (FEAT-39). splits: [] desdivide.
+// Solo cambia `splits`: ni balance de subcuenta, ni deuda, ni externalId.
+router.put('/:id/splits', async (req, res) => {
+  try {
+    const transaction = await Transaction.findOne({ _id: req.params.id, user: req.userId });
+    if (!transaction) {
+      return res.status(404).json({ message: 'Transacción no encontrada' });
+    }
+
+    const { splits, error } = normalizeSplits(req.body.splits, transaction.amount);
+    if (error) {
+      return res.status(400).json({ message: error });
+    }
+
+    const updated = await Transaction.findOneAndUpdate(
+      { _id: req.params.id, user: req.userId },
+      { splits },
+      { new: true, runValidators: true }
+    )
+      .populate({ path: 'account', match: { user: req.userId } })
+      .populate({
+        path: 'subAccount',
+        match: { user: req.userId },
+        populate: { path: 'account', match: { user: req.userId } },
+      })
+      .populate('business', 'name color')
+      .populate('debt', 'name type remainingAmount totalAmount monthlyPayment');
+    res.json(updated);
   } catch (error) {
     res.status(400).json({ message: error.message });
   }
