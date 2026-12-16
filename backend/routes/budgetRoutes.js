@@ -1,8 +1,9 @@
-import express from "express";
-import Budget from "../models/Budget.js";
-import Category from "../models/Category.js";
-import Transaction from "../models/Transaction.js";
-import { authenticateToken } from "../middleware/authMiddleware.js";
+import express from 'express';
+import Budget from '../models/Budget.js';
+import Category from '../models/Category.js';
+import Transaction from '../models/Transaction.js';
+import { authenticateToken } from '../middleware/authMiddleware.js';
+import { amountInCategory, categoryMatch } from '../services/transactionSplits.js';
 
 const router = express.Router();
 
@@ -10,13 +11,13 @@ const router = express.Router();
 router.use(authenticateToken);
 
 // GET todos los presupuestos
-router.get("/", async (req, res) => {
+router.get('/', async (req, res) => {
   try {
     const { isActive, startDate, endDate, business } = req.query;
     const query = { user: req.userId };
 
     if (isActive !== undefined) {
-      query.isActive = isActive === "true";
+      query.isActive = isActive === 'true';
     }
     if (startDate || endDate) {
       query.startDate = {};
@@ -26,7 +27,7 @@ router.get("/", async (req, res) => {
 
     // Filtro por negocio
     if (business !== undefined) {
-      if (business === "null" || business === "") {
+      if (business === 'null' || business === '') {
         query.business = null;
       } else {
         query.business = business;
@@ -34,8 +35,8 @@ router.get("/", async (req, res) => {
     }
 
     const budgets = await Budget.find(query)
-      .populate("category", "name type color")
-      .populate("business", "name color")
+      .populate('category', 'name type color')
+      .populate('business', 'name color')
       .sort({ startDate: -1 });
     res.json(budgets);
   } catch (error) {
@@ -44,15 +45,15 @@ router.get("/", async (req, res) => {
 });
 
 // GET presupuesto por ID con estadísticas
-router.get("/:id", async (req, res) => {
+router.get('/:id', async (req, res) => {
   try {
     const budget = await Budget.findOne({
       _id: req.params.id,
       user: req.userId,
-    }).populate("category", "name type color");
+    }).populate('category', 'name type color');
 
     if (!budget) {
-      return res.status(404).json({ message: "Presupuesto no encontrado" });
+      return res.status(404).json({ message: 'Presupuesto no encontrado' });
     }
 
     // Calcular gastos reales para este presupuesto
@@ -61,15 +62,17 @@ router.get("/:id", async (req, res) => {
 
     const transactions = await Transaction.find({
       user: req.userId,
-      category: budget.category.name,
-      type: "expense",
+      ...categoryMatch(budget.category.name),
+      type: 'expense',
       date: { $gte: startDate, $lte: endDate },
     });
 
-    const spent = transactions.reduce((sum, t) => sum + t.amount, 0);
+    const spent = transactions.reduce(
+      (sum, t) => sum + amountInCategory(t, budget.category.name),
+      0
+    );
     const remaining = budget.amount - spent;
-    const percentageUsed =
-      budget.amount > 0 ? (spent / budget.amount) * 100 : 0;
+    const percentageUsed = budget.amount > 0 ? (spent / budget.amount) * 100 : 0;
 
     res.json({
       ...budget.toObject(),
@@ -86,7 +89,7 @@ router.get("/:id", async (req, res) => {
 });
 
 // GET estadísticas de presupuestos
-router.get("/statistics/overview", async (req, res) => {
+router.get('/statistics/overview', async (req, res) => {
   try {
     const { startDate, endDate } = req.query;
     const query = { user: req.userId, isActive: true };
@@ -97,7 +100,7 @@ router.get("/statistics/overview", async (req, res) => {
       if (endDate) query.startDate.$lte = new Date(endDate);
     }
 
-    const budgets = await Budget.find(query).populate("category", "name type");
+    const budgets = await Budget.find(query).populate('category', 'name type');
 
     const statistics = await Promise.all(
       budgets.map(async (budget) => {
@@ -106,15 +109,17 @@ router.get("/statistics/overview", async (req, res) => {
 
         const transactions = await Transaction.find({
           user: req.userId,
-          category: budget.category.name,
-          type: "expense",
+          ...categoryMatch(budget.category.name),
+          type: 'expense',
           date: { $gte: budgetStartDate, $lte: budgetEndDate },
         });
 
-        const spent = transactions.reduce((sum, t) => sum + t.amount, 0);
+        const spent = transactions.reduce(
+          (sum, t) => sum + amountInCategory(t, budget.category.name),
+          0
+        );
         const remaining = budget.amount - spent;
-        const percentageUsed =
-          budget.amount > 0 ? (spent / budget.amount) * 100 : 0;
+        const percentageUsed = budget.amount > 0 ? (spent / budget.amount) * 100 : 0;
 
         return {
           budgetId: budget._id,
@@ -125,7 +130,7 @@ router.get("/statistics/overview", async (req, res) => {
           remaining,
           percentageUsed: Math.round(percentageUsed * 100) / 100,
         };
-      }),
+      })
     );
 
     res.json(statistics);
@@ -135,7 +140,7 @@ router.get("/statistics/overview", async (req, res) => {
 });
 
 // POST crear nuevo presupuesto
-router.post("/", async (req, res) => {
+router.post('/', async (req, res) => {
   try {
     // Verificar que la categoría pertenece al usuario
     const category = await Category.findOne({
@@ -144,7 +149,7 @@ router.post("/", async (req, res) => {
     });
 
     if (!category) {
-      return res.status(404).json({ message: "Categoría no encontrada" });
+      return res.status(404).json({ message: 'Categoría no encontrada' });
     }
 
     const budget = new Budget({
@@ -153,8 +158,8 @@ router.post("/", async (req, res) => {
     });
     const savedBudget = await budget.save();
     const populatedBudget = await Budget.findById(savedBudget._id).populate(
-      "category",
-      "name type color",
+      'category',
+      'name type color'
     );
     res.status(201).json(populatedBudget);
   } catch (error) {
@@ -163,7 +168,7 @@ router.post("/", async (req, res) => {
 });
 
 // PUT actualizar presupuesto
-router.put("/:id", async (req, res) => {
+router.put('/:id', async (req, res) => {
   try {
     const budget = await Budget.findOneAndUpdate(
       { _id: req.params.id, user: req.userId },
@@ -171,11 +176,11 @@ router.put("/:id", async (req, res) => {
       {
         new: true,
         runValidators: true,
-      },
-    ).populate("category", "name type color");
+      }
+    ).populate('category', 'name type color');
 
     if (!budget) {
-      return res.status(404).json({ message: "Presupuesto no encontrado" });
+      return res.status(404).json({ message: 'Presupuesto no encontrado' });
     }
     res.json(budget);
   } catch (error) {
@@ -184,16 +189,16 @@ router.put("/:id", async (req, res) => {
 });
 
 // DELETE eliminar presupuesto
-router.delete("/:id", async (req, res) => {
+router.delete('/:id', async (req, res) => {
   try {
     const budget = await Budget.findOneAndDelete({
       _id: req.params.id,
       user: req.userId,
     });
     if (!budget) {
-      return res.status(404).json({ message: "Presupuesto no encontrado" });
+      return res.status(404).json({ message: 'Presupuesto no encontrado' });
     }
-    res.json({ message: "Presupuesto eliminado" });
+    res.json({ message: 'Presupuesto eliminado' });
   } catch (error) {
     res.status(500).json({ message: error.message });
   }

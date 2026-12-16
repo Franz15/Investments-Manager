@@ -1,6 +1,17 @@
 import { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { X, Edit, Trash2, Link, Camera, Trash, ZoomIn, FileText, ChevronDown } from 'lucide-react';
+import {
+  X,
+  Edit,
+  Trash2,
+  Link,
+  Camera,
+  Trash,
+  ZoomIn,
+  FileText,
+  ChevronDown,
+  Plus,
+} from 'lucide-react';
 import api from '../services/api';
 import { useTranslation } from '../contexts/TranslationContext';
 import ConfirmDeleteModal from './ConfirmDeleteModal';
@@ -45,6 +56,9 @@ const TransactionDetailModal = ({ isOpen, onClose, transaction, onUpdate, onDele
   const fileInputRef = useRef(null);
   const [tagInput, setTagInput] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
+  // FEAT-39: filas del editor de partes; null = editor cerrado
+  const [splitRows, setSplitRows] = useState(null);
+  const [splitError, setSplitError] = useState('');
   const [formData, setFormData] = useState({
     subAccount: '',
     type: 'expense',
@@ -77,6 +91,8 @@ const TransactionDetailModal = ({ isOpen, onClose, transaction, onUpdate, onDele
       setIsEditing(false);
       setLightboxOpen(false);
       setTagInput('');
+      setSplitRows(null);
+      setSplitError('');
     }
   }, [isOpen, transaction]);
 
@@ -151,6 +167,46 @@ const TransactionDetailModal = ({ isOpen, onClose, transaction, onUpdate, onDele
     }
   };
 
+  const toCents = (v) => Math.round((parseFloat(v) || 0) * 100);
+  const fmtMoney = (n) =>
+    new Intl.NumberFormat('es-ES', {
+      style: 'currency',
+      currency: transaction?.currency || 'EUR',
+    }).format(n);
+
+  const openSplitEditor = () => {
+    setSplitError('');
+    setSplitRows(
+      transaction.splits?.length
+        ? transaction.splits.map((p) => ({
+            category: p.category,
+            amount: String(p.amount),
+            tags: (p.tags || []).join(', '),
+          }))
+        : [
+            { category: transaction.category, amount: '', tags: '' },
+            { category: '', amount: '', tags: '' },
+          ]
+    );
+  };
+
+  const updateSplitRow = (idx, field, value) =>
+    setSplitRows((rows) => rows.map((r, i) => (i === idx ? { ...r, [field]: value } : r)));
+
+  const saveSplits = async (splits) => {
+    setLoading(true);
+    setSplitError('');
+    try {
+      await api.put(`/transactions/${transaction._id}/splits`, { splits });
+      if (onUpdate) onUpdate();
+      onClose();
+    } catch (error) {
+      setSplitError(error.response?.data?.message || 'Error al dividir el movimiento');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleDelete = async () => {
     setLoading(true);
     try {
@@ -192,6 +248,15 @@ const TransactionDetailModal = ({ isOpen, onClose, transaction, onUpdate, onDele
   }
 
   const availableCategories = categories.filter((cat) => cat.type === formData.type);
+
+  const remainingCents = splitRows
+    ? toCents(transaction.amount) - splitRows.reduce((sum, r) => sum + toCents(r.amount), 0)
+    : 0;
+  const canSaveSplits =
+    splitRows &&
+    splitRows.length >= 2 &&
+    remainingCents === 0 &&
+    splitRows.every((r) => r.category && toCents(r.amount) > 0);
 
   const mainModal = createPortal(
     <div className="fixed inset-0 bg-black bg-opacity-50 dark:bg-opacity-70 flex items-center justify-center z-50 p-4">
@@ -296,6 +361,7 @@ const TransactionDetailModal = ({ isOpen, onClose, transaction, onUpdate, onDele
                   min="0"
                   className="input-field pl-8"
                   value={formData.amount}
+                  disabled={transaction.splits?.length > 0}
                   onChange={(e) =>
                     setFormData({
                       ...formData,
@@ -517,10 +583,149 @@ const TransactionDetailModal = ({ isOpen, onClose, transaction, onUpdate, onDele
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                {t('transactions.category')}
-              </label>
-              <p className="text-gray-900 dark:text-gray-100">{transaction.category}</p>
+              <div className="flex items-center justify-between mb-1">
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                  {t('transactions.category')}
+                </label>
+                {transaction.type !== 'transfer' && !splitRows && (
+                  <button
+                    type="button"
+                    onClick={openSplitEditor}
+                    className="text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline"
+                  >
+                    {t('transactions.split')}
+                  </button>
+                )}
+              </div>
+              {splitRows ? (
+                <div className="space-y-2 p-3 rounded-lg border border-gray-200 dark:border-gray-700">
+                  <p className="text-sm font-medium text-gray-900 dark:text-gray-100">
+                    {t('transactions.splitTitle')}
+                  </p>
+                  {splitRows.map((row, idx) => (
+                    <div key={idx} className="flex flex-wrap gap-2 items-center">
+                      <select
+                        className="input-field flex-1 min-w-[140px]"
+                        value={row.category}
+                        onChange={(e) => updateSplitRow(idx, 'category', e.target.value)}
+                      >
+                        <option value="">{t('transactions.selectCategory')}</option>
+                        {row.category &&
+                          !availableCategories.some((c) => c.name === row.category) && (
+                            <option value={row.category}>{row.category}</option>
+                          )}
+                        {availableCategories.map((category) => (
+                          <option key={category._id} value={category.name}>
+                            {category.name}
+                          </option>
+                        ))}
+                      </select>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        className="input-field w-28"
+                        placeholder="0,00"
+                        value={row.amount}
+                        onChange={(e) => updateSplitRow(idx, 'amount', e.target.value)}
+                      />
+                      <input
+                        type="text"
+                        className="input-field flex-1 min-w-[120px]"
+                        placeholder={t('transactions.splitTagsPlaceholder')}
+                        value={row.tags}
+                        onChange={(e) => updateSplitRow(idx, 'tags', e.target.value)}
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setSplitRows((rows) => rows.filter((_, i) => i !== idx))}
+                        className="p-1 text-gray-400 hover:text-red-500"
+                        title={t('common.delete')}
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
+                  ))}
+                  <div className="flex items-center justify-between">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSplitRows((rows) => [...rows, { category: '', amount: '', tags: '' }])
+                      }
+                      className="flex items-center gap-1 text-sm text-blue-600 dark:text-blue-400 hover:underline"
+                    >
+                      <Plus className="h-4 w-4" />
+                      {t('transactions.addPart')}
+                    </button>
+                    <span
+                      className={`text-sm font-medium tabular-nums ${remainingCents === 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}
+                    >
+                      {t('transactions.remaining', { amount: fmtMoney(remainingCents / 100) })}
+                    </span>
+                  </div>
+                  {splitError && <p className="text-sm text-red-600">{splitError}</p>}
+                  <div className="flex flex-wrap gap-2 pt-1">
+                    <button
+                      type="button"
+                      className="btn-primary"
+                      disabled={loading || !canSaveSplits}
+                      onClick={() =>
+                        saveSplits(
+                          splitRows.map((r) => ({
+                            category: r.category,
+                            amount: parseFloat(r.amount),
+                            tags: r.tags
+                              .split(',')
+                              .map((tag) => tag.trim())
+                              .filter(Boolean),
+                          }))
+                        )
+                      }
+                    >
+                      {loading ? t('common.saving') : t('common.save')}
+                    </button>
+                    {transaction.splits?.length > 0 && (
+                      <button
+                        type="button"
+                        className="btn-secondary"
+                        disabled={loading}
+                        onClick={() => saveSplits([])}
+                      >
+                        {t('transactions.unsplit')}
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      onClick={() => setSplitRows(null)}
+                    >
+                      {t('common.cancel')}
+                    </button>
+                  </div>
+                </div>
+              ) : transaction.splits?.length ? (
+                <ul className="space-y-1">
+                  {transaction.splits.map((p, idx) => (
+                    <li
+                      key={idx}
+                      className="flex items-center gap-2 text-gray-900 dark:text-gray-100"
+                    >
+                      <span>{p.category}</span>
+                      {p.tags?.map((tag) => (
+                        <span
+                          key={tag}
+                          className="px-2 py-0.5 rounded-full text-xs bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400"
+                        >
+                          {tag}
+                        </span>
+                      ))}
+                      <span className="ml-auto tabular-nums">{fmtMoney(p.amount)}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-gray-900 dark:text-gray-100">{transaction.category}</p>
+              )}
             </div>
 
             {transaction.description && (
