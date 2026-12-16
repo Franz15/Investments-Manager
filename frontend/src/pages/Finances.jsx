@@ -1076,6 +1076,15 @@ const ForecastBudgetView = ({ month, triggerAdd, onAddDone }) => {
   const incomeFCs = forecasts.filter((f) => f.type === 'income');
   const expenseFCs = forecasts.filter((f) => f.type === 'expense');
   const forecastedExpCats = new Set(expenseFCs.map((f) => f.category?.name).filter(Boolean));
+  // Las subcategorías suman en la previsión de su categoría madre
+  const parentOf = Object.fromEntries(
+    categories.filter((c) => c.parentCategory?.name).map((c) => [c.name, c.parentCategory.name])
+  );
+  const spentIn = (name) =>
+    Object.entries(spending).reduce(
+      (sum, [cat, amt]) => sum + (cat === name || parentOf[cat] === name ? amt : 0),
+      0
+    );
 
   const totalForecastIncome = incomeFCs.reduce((s, f) => s + monthlyAmt(f), 0);
   const totalForecastExpense = expenseFCs.reduce((s, f) => s + monthlyAmt(f), 0);
@@ -1083,7 +1092,10 @@ const ForecastBudgetView = ({ month, triggerAdd, onAddDone }) => {
   const totalActualExpense = summary?.totalExpenses ?? 0;
 
   const unforecasted = Object.entries(spending)
-    .filter(([cat, amt]) => amt > 0 && !forecastedExpCats.has(cat))
+    .filter(
+      ([cat, amt]) =>
+        amt > 0 && !forecastedExpCats.has(cat) && !forecastedExpCats.has(parentOf[cat])
+    )
     .sort(([, a], [, b]) => b - a);
 
   const ForecastRow = ({ f }) => {
@@ -1094,7 +1106,7 @@ const ForecastBudgetView = ({ month, triggerAdd, onAddDone }) => {
           ? incomeBycat[f.category.name] || 0
           : totalActualIncome
         : f.category?.name
-          ? spending[f.category.name] || 0
+          ? spentIn(f.category.name)
           : 0;
     const diff = f.type === 'income' ? actual - planned : planned - actual;
     const pct = planned > 0 ? (actual / planned) * 100 : 0;
