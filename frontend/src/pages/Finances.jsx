@@ -2187,7 +2187,7 @@ export const FinancesTabsView = ({ businessId = null }) => {
                 <button
                   onClick={() => setMonth(addMonths(month, 1))}
                   className="p-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-500 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
-                  disabled={isCurrentMonth}
+                  disabled={isCurrentMonth && tab !== 'forecasts'}
                 >
                   <ChevronRight className="h-4 w-4" />
                 </button>
