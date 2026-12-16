@@ -32,6 +32,7 @@ import {
   Download,
   LayoutDashboard,
   Tag,
+  PiggyBank,
 } from 'lucide-react';
 import {
   BarChart,
@@ -86,8 +87,8 @@ const CAT_COLORS = [
 ];
 
 /* ─── ProgressBar ─────────────────────────────────── */
-const ProgressBar = ({ pct }) => {
-  const c = pct >= 100 ? '#dc2626' : pct >= 80 ? '#d97706' : 'var(--user-color-600)';
+const ProgressBar = ({ pct, color }) => {
+  const c = color || (pct >= 100 ? '#dc2626' : pct >= 80 ? '#d97706' : 'var(--user-color-600)');
   return (
     <div className="w-full bg-gray-100 dark:bg-gray-800 rounded-full h-1.5">
       <div
@@ -142,7 +143,8 @@ const ForecastModal = ({ open, forecast, categories, onSave, onClose }) => {
     onSave({ ...form, amount: parseFloat(form.amount) || 0 });
   };
 
-  const cats = categories.filter((c) => c.type === form.type || !c.type);
+  const catType = form.type === 'saving' ? 'expense' : form.type;
+  const cats = categories.filter((c) => c.type === catType || !c.type);
 
   const selectedCat = cats.find((c) => c._id === form.category);
   const catDisplayNode = selectedCat ? (
@@ -198,6 +200,7 @@ const ForecastModal = ({ open, forecast, categories, onSave, onClose }) => {
               >
                 <option value="income">{t('forecasts.types.income')}</option>
                 <option value="expense">{t('forecasts.types.expense')}</option>
+                <option value="saving">{t('forecasts.types.saving')}</option>
               </select>
             </div>
             <div>
@@ -1075,6 +1078,7 @@ const ForecastBudgetView = ({ month, triggerAdd, onAddDone }) => {
 
   const incomeFCs = forecasts.filter((f) => f.type === 'income');
   const expenseFCs = forecasts.filter((f) => f.type === 'expense');
+  const savingFCs = forecasts.filter((f) => f.type === 'saving');
   const forecastedExpCats = new Set(expenseFCs.map((f) => f.category?.name).filter(Boolean));
   // Las subcategorías suman en la previsión de su categoría madre
   const parentOf = Object.fromEntries(
@@ -1088,6 +1092,8 @@ const ForecastBudgetView = ({ month, triggerAdd, onAddDone }) => {
 
   const totalForecastIncome = incomeFCs.reduce((s, f) => s + monthlyAmt(f), 0);
   const totalForecastExpense = expenseFCs.reduce((s, f) => s + monthlyAmt(f), 0);
+  const totalForecastSaving = savingFCs.reduce((s, f) => s + monthlyAmt(f), 0);
+  const unassigned = totalForecastIncome - totalForecastExpense - totalForecastSaving;
   const totalActualIncome = summary?.totalIncome ?? 0;
   const totalActualExpense = summary?.totalExpenses ?? 0;
 
@@ -1097,6 +1103,9 @@ const ForecastBudgetView = ({ month, triggerAdd, onAddDone }) => {
         amt > 0 && !forecastedExpCats.has(cat) && !forecastedExpCats.has(parentOf[cat])
     )
     .sort(([, a], [, b]) => b - a);
+
+  // Color por tipo; el rojo queda solo para pasarse de un gasto previsto
+  const TYPE_COLOR = { income: '#10b981', expense: '#f43f5e', saving: '#3b82f6' };
 
   const ForecastRow = ({ f }) => {
     const planned = monthlyAmt(f);
@@ -1108,16 +1117,22 @@ const ForecastBudgetView = ({ month, triggerAdd, onAddDone }) => {
         : f.category?.name
           ? spentIn(f.category.name)
           : 0;
-    const diff = f.type === 'income' ? actual - planned : planned - actual;
+    // Lo que falta por pasar (cobrar, gastar o apartar); negativo = ya se ha superado
+    const remaining = planned - actual;
     const pct = planned > 0 ? (actual / planned) * 100 : 0;
-    const diffPositive = diff >= 0;
-    const isOver = f.type === 'expense' && pct > 100;
+    const isOver = f.type === 'expense' && remaining < 0;
+    const remainingCls = isOver
+      ? 'text-red-600 dark:text-red-400 font-semibold'
+      : remaining < 0
+        ? 'text-emerald-600 dark:text-emerald-400 font-semibold'
+        : 'text-gray-500 dark:text-gray-400';
 
     return (
       <div className="grid grid-cols-[1fr_auto] sm:grid-cols-[1fr_110px_110px_110px_90px_52px] gap-x-3 px-5 py-3.5 border-b border-gray-50 dark:border-gray-800/50 last:border-0 hover:bg-gray-50/40 dark:hover:bg-gray-800/20 transition-colors group items-center">
         <div className="flex items-center gap-2.5 min-w-0">
           <div
-            className={`w-2 h-2 rounded-full flex-shrink-0 ${f.type === 'income' ? 'bg-green-500' : 'bg-red-400'}`}
+            className="w-2 h-2 rounded-full flex-shrink-0"
+            style={{ backgroundColor: TYPE_COLOR[f.type] }}
           />
           <div className="min-w-0">
             <p className="text-sm font-medium text-gray-800 dark:text-gray-200 truncate">
@@ -1129,7 +1144,7 @@ const ForecastBudgetView = ({ month, triggerAdd, onAddDone }) => {
             </p>
           </div>
         </div>
-        <p className="hidden sm:block text-sm text-gray-600 dark:text-gray-400 text-right tabular-nums">
+        <p className="hidden sm:block text-sm text-gray-700 dark:text-gray-300 text-right tabular-nums">
           {fmt(planned)}
         </p>
         <p className="hidden sm:block text-sm text-gray-700 dark:text-gray-300 text-right tabular-nums">
@@ -1137,28 +1152,21 @@ const ForecastBudgetView = ({ month, triggerAdd, onAddDone }) => {
         </p>
         <div className="hidden sm:flex items-center justify-end gap-1">
           {isOver && <AlertTriangle className="h-3.5 w-3.5 text-red-500 flex-shrink-0" />}
-          <p
-            className={`text-sm font-semibold text-right tabular-nums ${diffPositive ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}
-          >
-            {diffPositive ? '+' : ''}
-            {fmt(diff)}
+          <p className={`text-sm text-right tabular-nums ${remainingCls}`}>
+            {remaining < 0 ? `+${fmt(-remaining)}` : fmt(remaining)}
           </p>
         </div>
-        {f.type === 'expense' ? (
-          <div className="hidden sm:block">
-            <ProgressBar pct={pct} />
-            <p className="text-xs text-gray-400 text-center mt-0.5">{Math.round(pct)}%</p>
-          </div>
-        ) : (
-          <div className="hidden sm:block" />
-        )}
+        <div className="hidden sm:block">
+          <ProgressBar pct={pct} color={f.type === 'expense' ? undefined : TYPE_COLOR[f.type]} />
+          <p className="text-xs text-gray-400 text-center mt-0.5">{Math.round(pct)}%</p>
+        </div>
         <div className="sm:hidden text-right">
           <p
-            className={`text-sm font-semibold tabular-nums ${diffPositive ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}
+            className={`text-sm tabular-nums ${isOver ? 'text-red-600 dark:text-red-400 font-semibold' : 'text-gray-700 dark:text-gray-300'}`}
           >
             {fmt(actual)} / {fmt(planned)}
           </p>
-          {f.type === 'expense' && <p className="text-xs text-gray-400">{Math.round(pct)}%</p>}
+          <p className="text-xs text-gray-400">{Math.round(pct)}%</p>
         </div>
         <div className="col-span-2 sm:col-span-1 flex items-center justify-end gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
           <button
@@ -1180,57 +1188,48 @@ const ForecastBudgetView = ({ month, triggerAdd, onAddDone }) => {
 
   return (
     <div className="space-y-4">
-      {/* Banner */}
-      <div className="card">
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-          {[
-            {
-              label: t('finances.plannedIncome'),
-              val: totalForecastIncome,
-              cls: 'text-green-600 dark:text-green-400',
-            },
-            {
-              label: t('finances.plannedExpenses'),
-              val: totalForecastExpense,
-              cls: 'text-red-500 dark:text-red-400',
-            },
-            {
-              label: t('finances.actualIncome'),
-              val: totalActualIncome,
-              cls: 'text-green-600 dark:text-green-400',
-            },
-            {
-              label: t('finances.actualExpenses'),
-              val: totalActualExpense,
-              cls: 'text-red-600 dark:text-red-400',
-            },
-          ].map(({ label, val, cls }) => (
-            <div key={label}>
-              <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-0.5">
-                {label}
+      {/* Banner: números neutros; el color va en el borde y solo marca problemas */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        {[
+          {
+            label: t('forecasts.types.income'),
+            planned: totalForecastIncome,
+            actual: totalActualIncome,
+            accent: TYPE_COLOR.income,
+          },
+          {
+            label: t('forecasts.types.expense'),
+            planned: totalForecastExpense,
+            actual: totalActualExpense,
+            accent: TYPE_COLOR.expense,
+          },
+          {
+            label: t('forecasts.types.saving'),
+            planned: totalForecastSaving,
+            accent: TYPE_COLOR.saving,
+          },
+          {
+            label: t('forecasts.unassigned'),
+            planned: unassigned,
+            accent:
+              Math.abs(unassigned) < 0.005 ? '#9ca3af' : unassigned < 0 ? '#dc2626' : '#d97706',
+            warn: unassigned < -0.005,
+          },
+        ].map(({ label, planned, actual, accent, warn }) => (
+          <div key={label} className="card py-3 border-l-[3px]" style={{ borderLeftColor: accent }}>
+            <p className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-0.5">{label}</p>
+            <p
+              className={`text-xl font-semibold tabular-nums ${warn ? 'text-red-600 dark:text-red-400' : 'text-gray-900 dark:text-gray-100'}`}
+            >
+              {fmt(planned)}
+            </p>
+            {actual !== undefined && (
+              <p className="text-xs text-gray-400 tabular-nums mt-0.5">
+                {t('forecasts.actual')}: {fmt(actual)}
               </p>
-              <p className={`text-lg font-bold tabular-nums ${cls}`}>{fmt(val)}</p>
-            </div>
-          ))}
-        </div>
-        <div className="mt-3 pt-3 border-t border-gray-100 dark:border-gray-800 grid grid-cols-2 gap-4">
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-gray-500">{t('finances.plannedBalance')}:</span>
-            <span
-              className={`text-sm font-semibold tabular-nums ${totalForecastIncome - totalForecastExpense >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-500'}`}
-            >
-              {fmt(totalForecastIncome - totalForecastExpense)}
-            </span>
+            )}
           </div>
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-gray-500">{t('finances.actualBalance')}:</span>
-            <span
-              className={`text-sm font-semibold tabular-nums ${totalActualIncome - totalActualExpense >= 0 ? 'text-gray-900 dark:text-gray-100' : 'text-red-500'}`}
-            >
-              {fmt(totalActualIncome - totalActualExpense)}
-            </span>
-          </div>
-        </div>
+        ))}
       </div>
 
       {forecasts.length === 0 ? (
@@ -1250,7 +1249,7 @@ const ForecastBudgetView = ({ month, triggerAdd, onAddDone }) => {
             {[
               t('forecasts.title'),
               `${t('budgets.budgeted')}/${t('finances.perMonth')}`,
-              t('finances.actualExpenses').replace(' reales', ''),
+              t('forecasts.actual'),
               t('budgets.remaining'),
               t('budgets.usage'),
               '',
@@ -1267,16 +1266,15 @@ const ForecastBudgetView = ({ month, triggerAdd, onAddDone }) => {
           {/* Income forecasts */}
           {incomeFCs.length > 0 && (
             <>
-              <div className="flex items-center justify-between px-5 py-2 bg-green-50/50 dark:bg-green-900/10 border-b border-gray-100 dark:border-gray-800">
+              <div className="flex items-center justify-between px-5 py-2 bg-gray-50 dark:bg-gray-900/40 border-b border-gray-100 dark:border-gray-800">
                 <div className="flex items-center gap-2">
-                  <TrendingUp className="h-3.5 w-3.5 text-green-600" />
-                  <span className="text-xs font-semibold text-green-700 dark:text-green-400 uppercase tracking-wide">
+                  <TrendingUp className="h-3.5 w-3.5" style={{ color: TYPE_COLOR.income }} />
+                  <span className="text-xs font-semibold text-gray-600 dark:text-gray-300 uppercase tracking-wide">
                     {t('forecasts.types.income')}
                   </span>
                 </div>
                 <span className="text-xs text-gray-400 tabular-nums">
-                  {t('finances.plannedIncome')}: {fmt(totalForecastIncome)} ·{' '}
-                  {t('finances.actualIncome')}: {fmt(totalActualIncome)}
+                  {fmt(totalForecastIncome)} · {t('forecasts.actual')}: {fmt(totalActualIncome)}
                 </span>
               </div>
               {incomeFCs.map((f) => (
@@ -1288,19 +1286,38 @@ const ForecastBudgetView = ({ month, triggerAdd, onAddDone }) => {
           {/* Expense forecasts */}
           {expenseFCs.length > 0 && (
             <>
-              <div className="flex items-center justify-between px-5 py-2 bg-red-50/50 dark:bg-red-900/10 border-b border-gray-100 dark:border-gray-800">
+              <div className="flex items-center justify-between px-5 py-2 bg-gray-50 dark:bg-gray-900/40 border-b border-gray-100 dark:border-gray-800">
                 <div className="flex items-center gap-2">
-                  <TrendingDown className="h-3.5 w-3.5 text-red-600" />
-                  <span className="text-xs font-semibold text-red-700 dark:text-red-400 uppercase tracking-wide">
+                  <TrendingDown className="h-3.5 w-3.5" style={{ color: TYPE_COLOR.expense }} />
+                  <span className="text-xs font-semibold text-gray-600 dark:text-gray-300 uppercase tracking-wide">
                     {t('forecasts.types.expense')}
                   </span>
                 </div>
                 <span className="text-xs text-gray-400 tabular-nums">
-                  {t('finances.plannedExpenses')}: {fmt(totalForecastExpense)} ·{' '}
-                  {t('finances.actualExpenses')}: {fmt(totalActualExpense)}
+                  {fmt(totalForecastExpense)} · {t('forecasts.actual')}: {fmt(totalActualExpense)}
                 </span>
               </div>
               {expenseFCs.map((f) => (
+                <ForecastRow key={f._id} f={f} />
+              ))}
+            </>
+          )}
+
+          {/* Ahorro e inversión */}
+          {savingFCs.length > 0 && (
+            <>
+              <div className="flex items-center justify-between px-5 py-2 bg-gray-50 dark:bg-gray-900/40 border-b border-gray-100 dark:border-gray-800">
+                <div className="flex items-center gap-2">
+                  <PiggyBank className="h-3.5 w-3.5" style={{ color: TYPE_COLOR.saving }} />
+                  <span className="text-xs font-semibold text-gray-600 dark:text-gray-300 uppercase tracking-wide">
+                    {t('forecasts.types.saving')}
+                  </span>
+                </div>
+                <span className="text-xs text-gray-400 tabular-nums">
+                  {fmt(totalForecastSaving)}
+                </span>
+              </div>
+              {savingFCs.map((f) => (
                 <ForecastRow key={f._id} f={f} />
               ))}
             </>
