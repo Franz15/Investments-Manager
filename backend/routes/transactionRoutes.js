@@ -8,7 +8,12 @@ import SubAccount from '../models/SubAccount.js';
 import Account from '../models/Account.js';
 import Debt from '../models/Debt.js';
 import { authenticateToken } from '../middleware/authMiddleware.js';
-import { normalizeSplits, categoryParts, categoryMatch } from '../services/transactionSplits.js';
+import {
+  normalizeSplits,
+  categoryParts,
+  categoryMatch,
+  receiptToSplits,
+} from '../services/transactionSplits.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const uploadsDir = path.join(__dirname, '..', 'uploads', 'transactions');
@@ -619,14 +624,17 @@ router.put('/:id', async (req, res) => {
     if (req.body.splits !== undefined) {
       return res.status(400).json({ message: 'Usa PUT /transactions/:id/splits para dividir' });
     }
+    if (req.body.receipt !== undefined) {
+      return res.status(400).json({ message: 'Usa PUT /transactions/:id/receipt para el ticket' });
+    }
     if (
-      oldTransaction.splits?.length &&
+      (oldTransaction.splits?.length || oldTransaction.receipt?.items?.length) &&
       req.body.amount !== undefined &&
       Math.round(parseFloat(req.body.amount) * 100) !== Math.round(oldTransaction.amount * 100)
     ) {
       return res
         .status(400)
-        .json({ message: 'Desdivide el movimiento antes de cambiar su importe' });
+        .json({ message: 'Quita el ticket o desdivide el movimiento antes de cambiar su importe' });
     }
 
     // Valores nuevos (o los antiguos si no se proporcionaron)
@@ -780,6 +788,51 @@ router.put('/:id', async (req, res) => {
   }
 });
 
+// PUT ticket de un movimiento (FEAT-40): { text, items: [{ description, amount, category }] }.
+// Las líneas deben sumar el importe; agrupadas por categoría pasan a ser las partes
+// (o la categoría del movimiento si solo hay una). items: [] borra el ticket y no toca las partes.
+router.put('/:id/receipt', async (req, res) => {
+  try {
+    const transaction = await Transaction.findOne({ _id: req.params.id, user: req.userId });
+    if (!transaction) {
+      return res.status(404).json({ message: 'Transacción no encontrada' });
+    }
+
+    const text = typeof req.body.text === 'string' ? req.body.text : '';
+    let update;
+    if (Array.isArray(req.body.items) && req.body.items.length === 0) {
+      update = { receipt: { text: '', items: [] } };
+    } else {
+      const { items, splits, category, error } = receiptToSplits(
+        req.body.items,
+        transaction.amount
+      );
+      if (error) {
+        return res.status(400).json({ message: error });
+      }
+      update = { receipt: { text, items }, splits };
+      if (category) update.category = category;
+    }
+
+    const updated = await Transaction.findOneAndUpdate(
+      { _id: req.params.id, user: req.userId },
+      update,
+      { new: true, runValidators: true }
+    )
+      .populate({ path: 'account', match: { user: req.userId } })
+      .populate({
+        path: 'subAccount',
+        match: { user: req.userId },
+        populate: { path: 'account', match: { user: req.userId } },
+      })
+      .populate('business', 'name color')
+      .populate('debt', 'name type remainingAmount totalAmount monthlyPayment');
+    res.json(updated);
+  } catch (error) {
+    res.status(400).json({ message: error.message });
+  }
+});
+
 // PUT dividir un movimiento en partes por categoría (FEAT-39). splits: [] desdivide.
 // Solo cambia `splits`: ni balance de subcuenta, ni deuda, ni externalId.
 router.put('/:id/splits', async (req, res) => {
@@ -789,6 +842,11 @@ router.put('/:id/splits', async (req, res) => {
       return res.status(404).json({ message: 'Transacción no encontrada' });
     }
 
+    if (transaction.receipt?.items?.length) {
+      return res
+        .status(400)
+        .json({ message: 'Tiene ticket: cambia las partes editando el ticket' });
+    }
     const { splits, error } = normalizeSplits(req.body.splits, transaction.amount);
     if (error) {
       return res.status(400).json({ message: error });

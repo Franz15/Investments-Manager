@@ -88,6 +88,22 @@ const transactionSchema = new mongoose.Schema(
       ],
       default: [],
     },
+    // FEAT-40: ticket copiado a mano. Cada línea con su categoría; las partes
+    // (splits) se calculan agrupando las líneas por categoría.
+    receipt: {
+      text: { type: String, default: '' },
+      items: {
+        type: [
+          {
+            _id: false,
+            description: { type: String, required: true, trim: true },
+            amount: { type: Number, required: true },
+            category: { type: String, required: true, trim: true },
+          },
+        ],
+        default: [],
+      },
+    },
   },
   {
     timestamps: true,
