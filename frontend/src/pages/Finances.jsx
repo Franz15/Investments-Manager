@@ -1117,15 +1117,17 @@ const ForecastBudgetView = ({ month, triggerAdd, onAddDone }) => {
         : f.category?.name
           ? spentIn(f.category.name)
           : 0;
-    // Lo que falta por pasar (cobrar, gastar o apartar); negativo = ya se ha superado
-    const remaining = planned - actual;
+    // Diferencia a favor: gastar menos de lo previsto o cobrar/apartar más es positivo (verde).
+    // Rojo solo al pasarse de un gasto; lo que falta por cobrar o apartar, en gris.
+    const diff = f.type === 'expense' ? planned - actual : actual - planned;
     const pct = planned > 0 ? (actual / planned) * 100 : 0;
-    const isOver = f.type === 'expense' && remaining < 0;
-    const remainingCls = isOver
-      ? 'text-red-600 dark:text-red-400 font-semibold'
-      : remaining < 0
+    const isOver = f.type === 'expense' && diff < 0;
+    const diffCls =
+      diff > 0
         ? 'text-emerald-600 dark:text-emerald-400 font-semibold'
-        : 'text-gray-500 dark:text-gray-400';
+        : isOver
+          ? 'text-red-600 dark:text-red-400 font-semibold'
+          : 'text-gray-500 dark:text-gray-400';
 
     return (
       <div className="grid grid-cols-[1fr_auto] sm:grid-cols-[1fr_110px_110px_110px_90px_52px] gap-x-3 px-5 py-3.5 border-b border-gray-50 dark:border-gray-800/50 last:border-0 hover:bg-gray-50/40 dark:hover:bg-gray-800/20 transition-colors group items-center">
@@ -1152,8 +1154,9 @@ const ForecastBudgetView = ({ month, triggerAdd, onAddDone }) => {
         </p>
         <div className="hidden sm:flex items-center justify-end gap-1">
           {isOver && <AlertTriangle className="h-3.5 w-3.5 text-red-500 flex-shrink-0" />}
-          <p className={`text-sm text-right tabular-nums ${remainingCls}`}>
-            {remaining < 0 ? `+${fmt(-remaining)}` : fmt(remaining)}
+          <p className={`text-sm text-right tabular-nums ${diffCls}`}>
+            {diff > 0 ? '+' : ''}
+            {fmt(diff)}
           </p>
         </div>
         <div className="hidden sm:block">
@@ -1250,7 +1253,7 @@ const ForecastBudgetView = ({ month, triggerAdd, onAddDone }) => {
               t('forecasts.title'),
               `${t('budgets.budgeted')}/${t('finances.perMonth')}`,
               t('forecasts.actual'),
-              t('budgets.remaining'),
+              t('forecasts.difference'),
               t('budgets.usage'),
               '',
             ].map((h, i) => (

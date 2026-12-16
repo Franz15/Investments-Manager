@@ -934,6 +934,7 @@
     },
     "unassigned": "Sin asignar",
     "actual": "Real",
+    "difference": "Diferencia",
     "viewProjections": "Ver Proyecciones",
     "projections": "Proyecciones",
     "noProjections": "No hay proyecciones disponibles",
