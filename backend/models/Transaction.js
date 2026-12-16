@@ -75,6 +75,19 @@ const transactionSchema = new mongoose.Schema(
       enum: ['manual', 'import', 'bank'],
       default: 'manual',
     },
+    // FEAT-39: movimiento dividido en partes por categoría. Vacío = sin dividir.
+    // Las partes suman `amount`; el balance y el externalId no cambian.
+    splits: {
+      type: [
+        {
+          _id: false,
+          category: { type: String, required: true, trim: true },
+          amount: { type: Number, required: true },
+          tags: [{ type: String, trim: true }],
+        },
+      ],
+      default: [],
+    },
   },
   {
     timestamps: true,

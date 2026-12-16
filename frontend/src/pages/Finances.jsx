@@ -62,6 +62,10 @@ const useFinancesBiz = () => useContext(FinancesCtx);
 const fmt = (n) =>
   new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(n ?? 0);
 
+// FEAT-39: partes por categoría de un movimiento (las del split o el movimiento entero)
+const txParts = (tx) =>
+  tx.splits?.length ? tx.splits : [{ category: tx.category, amount: tx.amount }];
+
 const fmtCompact = (n) => {
   const abs = Math.abs(n ?? 0);
   if (abs >= 1000) return `${((n ?? 0) / 1000).toFixed(1)}k€`;
@@ -2245,13 +2249,17 @@ const TransactionsTabWithAdd = ({ month, triggerAdd, onAddDone }) => {
 
   const exportCsv = () => {
     const header = ['Fecha', 'Tipo', 'Categoría', 'Descripción', 'Importe'];
-    const rows = filtered.map((tx) => [
-      format(new Date(tx.date), 'yyyy-MM-dd'),
-      tx.type,
-      tx.category || '',
-      (tx.description || '').replace(/,/g, ' '),
-      tx.type === 'expense' ? -tx.amount : tx.amount,
-    ]);
+    const rows = filtered.flatMap((tx) =>
+      txParts(tx)
+        .filter((p) => catFilter === 'all' || p.category === catFilter)
+        .map((p) => [
+          format(new Date(tx.date), 'yyyy-MM-dd'),
+          tx.type,
+          p.category || '',
+          (tx.description || '').replace(/,/g, ' '),
+          tx.type === 'expense' ? -p.amount : p.amount,
+        ])
+    );
     const csv = [header, ...rows].map((r) => r.join(',')).join('\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
@@ -2282,24 +2290,33 @@ const TransactionsTabWithAdd = ({ month, triggerAdd, onAddDone }) => {
   }, [fetchData]);
 
   const allCategories = useMemo(() => {
-    const cats = new Set(transactions.map((tx) => tx.category).filter(Boolean));
+    const cats = new Set(
+      transactions.flatMap((tx) => txParts(tx).map((p) => p.category)).filter(Boolean)
+    );
     return [...cats].sort();
   }, [transactions]);
 
   const filtered = useMemo(() => {
     let list = transactions;
     if (typeFilter !== 'all') list = list.filter((tx) => tx.type === typeFilter);
-    if (catFilter !== 'all') list = list.filter((tx) => tx.category === catFilter);
+    if (catFilter !== 'all')
+      list = list.filter((tx) => txParts(tx).some((p) => p.category === catFilter));
     if (search.trim()) {
       const q = search.toLowerCase();
       list = list.filter(
         (tx) =>
           (tx.description || '').toLowerCase().includes(q) ||
-          (tx.category || '').toLowerCase().includes(q)
+          txParts(tx).some((p) => (p.category || '').toLowerCase().includes(q))
       );
     }
     return list;
   }, [transactions, typeFilter, catFilter, search]);
+
+  // Con filtro de categoría, de un movimiento dividido solo cuenta su parte
+  const amountInFilter = (tx) =>
+    txParts(tx)
+      .filter((p) => catFilter === 'all' || p.category === catFilter)
+      .reduce((s, p) => s + p.amount, 0);
 
   const grouped = useMemo(() => {
     const map = {};
@@ -2313,10 +2330,10 @@ const TransactionsTabWithAdd = ({ month, triggerAdd, onAddDone }) => {
 
   const totalIncome = filtered
     .filter((tx) => tx.type === 'income')
-    .reduce((s, tx) => s + tx.amount, 0);
+    .reduce((s, tx) => s + amountInFilter(tx), 0);
   const totalExpense = filtered
     .filter((tx) => tx.type === 'expense')
-    .reduce((s, tx) => s + tx.amount, 0);
+    .reduce((s, tx) => s + amountInFilter(tx), 0);
 
   const TYPES = [
     { key: 'all', label: t('transactions.filterAll') || 'Todo' },
@@ -2427,8 +2444,14 @@ const TransactionsTabWithAdd = ({ month, triggerAdd, onAddDone }) => {
                       <p className="text-sm text-gray-800 dark:text-gray-200 truncate">
                         {tx.description || tx.category || '—'}
                       </p>
-                      {tx.category && (
-                        <p className="text-xs text-gray-400 truncate">{tx.category}</p>
+                      {tx.splits?.length ? (
+                        <p className="text-xs text-gray-400 truncate">
+                          {tx.splits.map((p) => `${p.category} ${fmt(p.amount)}`).join(' · ')}
+                        </p>
+                      ) : (
+                        tx.category && (
+                          <p className="text-xs text-gray-400 truncate">{tx.category}</p>
+                        )
                       )}
                     </div>
                     <p
