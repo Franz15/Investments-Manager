@@ -5,6 +5,7 @@ import { Lock, User, ArrowRight, AlertCircle } from 'lucide-react';
 import api from '../services/api';
 import { useTranslation } from '../contexts/TranslationContext';
 import TradeClimbLogo from '../components/Logo';
+import packageJson from '../../package.json';
 
 /* ── Decorative background pattern ──────────────────────────── */
 const GridPattern = () => (
@@ -151,7 +152,7 @@ const Login = () => {
 
         {/* Footer of left panel */}
         <p className="relative z-10 text-[11px]" style={{ color: 'rgba(255,255,255,0.2)' }}>
-          2025 TradeClimb — versión en curso - preview
+          {new Date().getFullYear()} TradeClimb — v{packageJson.version} - preview
         </p>
       </div>
 
