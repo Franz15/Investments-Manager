@@ -1011,7 +1011,13 @@ const ForecastBudgetView = ({ month, triggerAdd, onAddDone }) => {
         }),
         api.get('/categories'),
       ]);
-      setForecasts((fRes.data || []).filter((f) => f.isActive));
+      // Solo las previsiones vigentes en el mes visto; las puntuales, solo en su mes
+      const inMonth = (f) => {
+        const s = (f.startDate || '').slice(0, 10);
+        const e = f.frequency === 'one-time' ? s : (f.endDate || '').slice(0, 10);
+        return s <= end && (!e || e >= start);
+      };
+      setForecasts((fRes.data || []).filter((f) => f.isActive && inMonth(f)));
       const expMap = {},
         incMap = {};
       (catStatRes.data || []).forEach((c) => {
