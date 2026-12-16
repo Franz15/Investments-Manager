@@ -68,7 +68,7 @@ vi.mock('../services/enableBankingService.js', () => ({
   getBalances: vi.fn(async () => ({ balances: [] })),
 }));
 
-const { normalizeSplits } = await import('../services/transactionSplits.js');
+const { normalizeSplits, receiptToSplits } = await import('../services/transactionSplits.js');
 const { default: transactionRouter } = await import('../routes/transactionRoutes.js');
 const { default: budgetRouter } = await import('../routes/budgetRoutes.js');
 const { syncConnection, buildExternalId } = await import('../services/bankSyncService.js');
@@ -267,5 +267,96 @@ describe('sync bancario tras dividir', () => {
     expect(created).toBe(0);
     expect(db.txs).toHaveLength(1);
     expect(db.txs[0].splits).toEqual(SPLITS);
+  });
+});
+
+// FEAT-40: ticket copiado a mano (8,76 €): dos líneas de súper, un Burn y un descuento
+const ITEMS = [
+  { description: 'Leche', amount: 1.2, category: 'Supermercado' },
+  { description: 'Pan', amount: 4.19, category: 'Supermercado' },
+  { description: 'Descuento pan', amount: -0.5, category: 'Supermercado' },
+  { description: 'Burn', amount: 3.87, category: 'Burn' },
+];
+
+describe('receiptToSplits', () => {
+  it('agrupa las líneas por categoría, con descuentos', () => {
+    const r = receiptToSplits(ITEMS, 8.76);
+    expect(r.error).toBeUndefined();
+    expect(r.items).toHaveLength(4);
+    expect(r.splits).toEqual([
+      { category: 'Supermercado', amount: 4.89, tags: [] },
+      { category: 'Burn', amount: 3.87, tags: [] },
+    ]);
+  });
+  it('una sola categoría: sin partes, cambia la categoría', () => {
+    const r = receiptToSplits(
+      ITEMS.slice(0, 3).concat({ description: 'Agua', amount: 3.87, category: 'Supermercado' }),
+      8.76
+    );
+    expect(r.splits).toEqual([]);
+    expect(r.category).toBe('Supermercado');
+  });
+  it('rechaza suma que no cuadra, línea sin categoría o categoría en negativo', () => {
+    expect(receiptToSplits(ITEMS, 9).error).toMatch(/suman 8.76/);
+    expect(
+      receiptToSplits([{ ...ITEMS[0], category: '' }, ...ITEMS.slice(1)], 8.76).error
+    ).toBeTruthy();
+    expect(
+      receiptToSplits(
+        [
+          { description: 'A', amount: 9.76, category: 'Supermercado' },
+          { description: 'Descuento', amount: -1, category: 'Burn' },
+        ],
+        8.76
+      ).error
+    ).toMatch(/Burn/);
+    expect(receiptToSplits([], 8.76).error).toBeTruthy();
+  });
+});
+
+describe('PUT /transactions/:id/receipt', () => {
+  it('guarda el ticket y las partes sin tocar el balance', async () => {
+    const res = await call(transactionRouter, 'put', '/:id/receipt', {
+      params: { id: 't1' },
+      body: { text: 'CONSUM\nLeche 1,20', items: ITEMS },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.body.receipt.items).toHaveLength(4);
+    expect(res.body.splits.map((s) => s.category)).toEqual(['Supermercado', 'Burn']);
+    expect(res.body.amount).toBe(8.76);
+    expect(db.subAccount.balance).toBe(100);
+  });
+  it('rechaza un ticket que no cuadra y no guarda nada', async () => {
+    const res = await call(transactionRouter, 'put', '/:id/receipt', {
+      params: { id: 't1' },
+      body: { items: ITEMS.slice(0, 2) },
+    });
+    expect(res.statusCode).toBe(400);
+    expect(db.txs[0].receipt).toBeUndefined();
+  });
+  it('items: [] borra el ticket', async () => {
+    db.txs = [ticket({ receipt: { text: 'x', items: ITEMS }, splits: SPLITS })];
+    const res = await call(transactionRouter, 'put', '/:id/receipt', {
+      params: { id: 't1' },
+      body: { items: [] },
+    });
+    expect(res.body.receipt).toEqual({ text: '', items: [] });
+    expect(res.body.splits).toEqual(SPLITS);
+  });
+  it('PUT /:id/splits se rechaza si hay ticket', async () => {
+    db.txs = [ticket({ receipt: { text: '', items: ITEMS } })];
+    const res = await call(transactionRouter, 'put', '/:id/splits', {
+      params: { id: 't1' },
+      body: { splits: SPLITS },
+    });
+    expect(res.statusCode).toBe(400);
+  });
+  it('PUT /:id no cambia el importe de un movimiento con ticket', async () => {
+    db.txs = [ticket({ receipt: { text: '', items: ITEMS } })];
+    const res = await call(transactionRouter, 'put', '/:id', {
+      params: { id: 't1' },
+      body: { amount: 10 },
+    });
+    expect(res.statusCode).toBe(400);
   });
 });

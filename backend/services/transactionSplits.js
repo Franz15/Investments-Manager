@@ -64,3 +64,51 @@ export function categoryMatch(category) {
     $or: [{ category, 'splits.0': { $exists: false } }, { 'splits.category': category }],
   };
 }
+
+/**
+ * FEAT-40: líneas de un ticket copiado a mano. Cada línea lleva su categoría;
+ * se agrupan por categoría para obtener las partes del movimiento.
+ * Admite líneas negativas (descuentos), pero cada categoría debe quedar en positivo.
+ * Devuelve { items, splits, category } (category solo si hay una única categoría) o { error }.
+ */
+export function receiptToSplits(items, amount) {
+  if (!Array.isArray(items) || items.length === 0) {
+    return { error: 'El ticket necesita al menos una línea' };
+  }
+  const normalized = [];
+  const byCategory = new Map();
+  for (const it of items) {
+    const description = typeof it?.description === 'string' ? it.description.trim() : '';
+    const category = typeof it?.category === 'string' ? it.category.trim() : '';
+    const value = Number(it?.amount);
+    if (!description) return { error: 'Cada línea necesita una descripción' };
+    if (!category) return { error: `Falta la categoría de "${description}"` };
+    if (!Number.isFinite(value) || value === 0) {
+      return { error: `Importe no válido en "${description}"` };
+    }
+    if (Math.abs(value * 100 - toCents(value)) > 1e-6) {
+      return { error: `"${description}" tiene más de 2 decimales` };
+    }
+    normalized.push({ description, amount: toCents(value) / 100, category });
+    byCategory.set(category, (byCategory.get(category) || 0) + toCents(value));
+  }
+
+  const sum = normalized.reduce((acc, i) => acc + toCents(i.amount), 0);
+  if (sum !== toCents(amount)) {
+    return {
+      error: `Las líneas suman ${(sum / 100).toFixed(2)} y el movimiento ${Number(amount).toFixed(2)}`,
+    };
+  }
+  for (const [category, cents] of byCategory) {
+    if (cents <= 0)
+      return { error: `La categoría ${category} queda en ${(cents / 100).toFixed(2)}` };
+  }
+
+  if (byCategory.size === 1) {
+    return { items: normalized, splits: [], category: normalized[0].category };
+  }
+  const parts = [...byCategory].map(([category, cents]) => ({ category, amount: cents / 100 }));
+  const { splits, error } = normalizeSplits(parts, amount);
+  if (error) return { error };
+  return { items: normalized, splits };
+}
