@@ -15,6 +15,7 @@ import {
 import api from '../services/api';
 import { useTranslation } from '../contexts/TranslationContext';
 import ConfirmDeleteModal from './ConfirmDeleteModal';
+import ReceiptSection from './ReceiptSection';
 
 const TransactionDetailModal = ({ isOpen, onClose, transaction, onUpdate, onDelete }) => {
   const { t } = useTranslation();
@@ -587,15 +588,17 @@ const TransactionDetailModal = ({ isOpen, onClose, transaction, onUpdate, onDele
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
                   {t('transactions.category')}
                 </label>
-                {transaction.type !== 'transfer' && !splitRows && (
-                  <button
-                    type="button"
-                    onClick={openSplitEditor}
-                    className="text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline"
-                  >
-                    {t('transactions.split')}
-                  </button>
-                )}
+                {transaction.type !== 'transfer' &&
+                  !splitRows &&
+                  !transaction.receipt?.items?.length && (
+                    <button
+                      type="button"
+                      onClick={openSplitEditor}
+                      className="text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline"
+                    >
+                      {t('transactions.split')}
+                    </button>
+                  )}
               </div>
               {splitRows ? (
                 <div className="space-y-2 p-3 rounded-lg border border-gray-200 dark:border-gray-700">
@@ -727,6 +730,16 @@ const TransactionDetailModal = ({ isOpen, onClose, transaction, onUpdate, onDele
                 <p className="text-gray-900 dark:text-gray-100">{transaction.category}</p>
               )}
             </div>
+
+            <ReceiptSection
+              transaction={transaction}
+              categories={categories.filter((c) => c.type === 'expense')}
+              fmtMoney={fmtMoney}
+              onSaved={() => {
+                if (onUpdate) onUpdate();
+                onClose();
+              }}
+            />
 
             {transaction.description && (
               <div>
