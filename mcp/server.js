@@ -43,6 +43,7 @@ server.registerTool(
     description: `Llama a la API REST de Investments-Manager (finanzas familiares). Los paths son relativos a /api. CRUD REST estándar: GET /recurso lista, GET /recurso/:id detalle, POST crea, PUT /:id edita, DELETE /:id borra.
 Recursos: /accounts (cuentas), /subaccounts (subcuentas; aquí vive el balance), /transactions (movimientos), /categories, /budgets (presupuestos), /debts (deudas), /investments, /investment-history, /portfolio-funds, /businesses (negocios), /recurring-transactions, /manual-assets, /bank-connections (bancos conectados; POST /bank-connections/:id/sync sincroniza), /dashboard (resumen global), /forecasts.
 Para orientarte empieza con GET /dashboard o GET /accounts.
+Usa las operaciones en vez de editar a lo bruto (reglas completas en AGENTS.md del repo): compra POST /investments/:id/add, venta POST /investments/:id/sell, venta total POST /investments/:id/close, split o contrasplit POST /investments/:id/split {from, to, date}, ticket PUT /transactions/:id/receipt. Nunca cambies quantity ni precio con PUT /investments/:id para registrar compras o ventas, no toques balances a mano salvo que no haya operación, y no borres nada para rehacerlo sin preguntar. Lee con GET antes de escribir y usa la fecha real de la operación.
 Multiperfil: GET /users lista todos los perfiles (admin). El parámetro "user" ejecuta la llamada como otro perfil (ej. "ana"); sin él, actúa como el usuario del login.`,
     inputSchema: {
       method: z.enum(['GET', 'POST', 'PUT', 'DELETE']),

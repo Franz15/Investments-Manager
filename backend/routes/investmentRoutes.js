@@ -12,6 +12,7 @@ import {
 } from '../services/dailyVariationService.js';
 import { calculateHistoricalVariations } from '../services/historicalVariationService.js';
 import { resolveOperationAmount } from '../services/variationEngine.js';
+import { applySplit, describeCorrection } from '../services/investmentOperations.js';
 
 const router = express.Router();
 
@@ -682,33 +683,9 @@ router.put('/:id', async (req, res) => {
       }
     }
 
-    // Detectar si se están editando valores críticos que invalidarían el historial
-    const criticalFieldsChanged =
-      (req.body.purchaseDate &&
-        new Date(req.body.purchaseDate).getTime() !==
-          new Date(oldInvestment.purchaseDate).getTime()) ||
-      (req.body.purchasePrice && req.body.purchasePrice !== oldInvestment.purchasePrice) ||
-      (req.body.quantity &&
-        req.body.quantity !== oldInvestment.quantity &&
-        oldInvestment.quantity > 0) ||
-      (req.body.name && req.body.name !== oldInvestment.name);
-
-    // Si se cambian valores críticos, eliminar el historial anterior
-    // porque los datos históricos ya no serían correctos
-    if (criticalFieldsChanged) {
-      const InvestmentHistory = (await import('../models/InvestmentHistory.js')).default;
-      const DailyVariation = (await import('../models/DailyVariation.js')).default;
-
-      const deletedHistory = await InvestmentHistory.deleteMany({
-        user: req.userId,
-        investment: oldInvestment._id,
-      });
-
-      const deletedVariations = await DailyVariation.deleteMany({
-        user: req.userId,
-        investment: oldInvestment._id,
-      });
-    }
+    // Editar nunca borra el historial: si cambian títulos o precio medio, queda un apunte
+    // "Corrección manual" con el antes y el después (FEAT-42)
+    const correctionNote = describeCorrection(oldInvestment, req.body);
 
     const investment = await Investment.findOneAndUpdate(
       { _id: req.params.id, user: req.userId },
@@ -721,6 +698,22 @@ router.put('/:id', async (req, res) => {
 
     if (!investment) {
       return res.status(404).json({ message: 'Inversión no encontrada' });
+    }
+
+    if (correctionNote) {
+      await InvestmentHistory.create({
+        user: req.userId,
+        investment: investment._id,
+        date: new Date(),
+        ...getHistoryAllocation(investment),
+        currentPrice: investment.currentPrice || 0,
+        quantity: investment.quantity,
+        totalValue: investment.isAutomatedPortfolio
+          ? investment.currentPrice || 0
+          : investment.quantity * (investment.currentPrice || 0),
+        notes: correctionNote,
+        operation: 'update',
+      });
     }
 
     // Populate según lo que tenga la inversión
@@ -1244,6 +1237,43 @@ router.post('/:id/sell', async (req, res) => {
       remainingQuantity,
       returnedToSubAccount,
     });
+  } catch (error) {
+    res.status(400).json({ message: error.message });
+  }
+});
+
+// POST split o contrasplit: cambia títulos y precios por título sin tocar el dinero invertido
+// ni el historial anterior; deja un apunte 'split' (FEAT-42)
+router.post('/:id/split', async (req, res) => {
+  try {
+    const { from, to, date, notes } = req.body;
+    const investment = await Investment.findOne({ _id: req.params.id, user: req.userId });
+    if (!investment) {
+      return res.status(404).json({ message: 'Inversión no encontrada' });
+    }
+    const splitDate = date ? new Date(date) : new Date();
+    if (Number.isNaN(splitDate.getTime())) {
+      return res.status(400).json({ message: 'Fecha no válida' });
+    }
+    let result;
+    try {
+      result = applySplit(investment, from, to);
+    } catch (err) {
+      return res.status(400).json({ message: err.message });
+    }
+    await investment.save();
+    await InvestmentHistory.create({
+      user: req.userId,
+      investment: investment._id,
+      date: splitDate,
+      ...getHistoryAllocation(investment),
+      currentPrice: investment.currentPrice || 0,
+      quantity: investment.quantity,
+      totalValue: investment.quantity * (investment.currentPrice || 0),
+      notes: notes || result.label,
+      operation: 'split',
+    });
+    res.json(investment);
   } catch (error) {
     res.status(400).json({ message: error.message });
   }
