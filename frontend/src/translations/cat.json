@@ -932,8 +932,12 @@
     "isActive": "Actiu",
     "types": {
       "income": "Ingrés",
-      "expense": "Despesa"
+      "expense": "Despesa",
+      "saving": "Estalvi i inversió"
     },
+    "unassigned": "Sense assignar",
+    "actual": "Real",
+    "difference": "Diferència",
     "viewProjections": "Veure Projeccions",
     "projections": "Projeccions",
     "noProjections": "No hi ha projeccions disponibles",

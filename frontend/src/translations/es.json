@@ -929,8 +929,12 @@
     "isActive": "Activo",
     "types": {
       "income": "Ingreso",
-      "expense": "Gasto"
+      "expense": "Gasto",
+      "saving": "Ahorro e inversión"
     },
+    "unassigned": "Sin asignar",
+    "actual": "Real",
+    "difference": "Diferencia",
     "viewProjections": "Ver Proyecciones",
     "projections": "Proyecciones",
     "noProjections": "No hay proyecciones disponibles",
