@@ -1,6 +1,6 @@
 {
   "name": "investments-manager-frontend",
-  "version": "0.3.7",
+  "version": "0.3.7.1",
   "type": "module",
   "scripts": {
     "dev": "vite",

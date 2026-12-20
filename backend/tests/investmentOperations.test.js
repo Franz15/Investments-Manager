@@ -1,5 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { applySplit, describeCorrection } from '../services/investmentOperations.js';
+import {
+  applySplit,
+  describeCorrection,
+  hasLaterHistoryEntry,
+} from '../services/investmentOperations.js';
 
 const amper = () => ({
   quantity: 16000,
@@ -45,5 +49,37 @@ describe('describeCorrection', () => {
 
   it('no anota nada si no cambian títulos ni precio', () => {
     expect(describeCorrection(old, { name: 'Amper', quantity: 135, notes: 'x' })).toBeNull();
+  });
+});
+
+describe('hasLaterHistoryEntry', () => {
+  const fakeHistory = (entries) => ({
+    exists: async (q) =>
+      entries.find(
+        (e) =>
+          e.investment === q.investment && e.date > q.date.$gt && (!q._id || e._id !== q._id.$ne)
+      ) || null,
+  });
+  const entries = [
+    { _id: 'a', investment: 'amp', date: new Date('2026-03-23') },
+    { _id: 'b', investment: 'amp', date: new Date('2026-11-16') },
+  ];
+
+  it('un apunte con fecha pasada tiene apuntes posteriores', async () => {
+    const r = await hasLaterHistoryEntry(fakeHistory(entries), {
+      investment: 'amp',
+      date: '2026-07-20',
+      excludeId: 'new',
+    });
+    expect(r).toBe(true);
+  });
+
+  it('el apunte más reciente no tiene posteriores', async () => {
+    const r = await hasLaterHistoryEntry(fakeHistory(entries), {
+      investment: 'amp',
+      date: '2026-11-16',
+      excludeId: 'b',
+    });
+    expect(r).toBe(false);
   });
 });

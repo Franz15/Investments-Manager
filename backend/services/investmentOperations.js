@@ -53,3 +53,11 @@ export function describeCorrection(old, body) {
   }
   return changes.length ? `Corrección manual: ${changes.join(', ')}` : null;
 }
+
+// Un apunte con fecha pasada no debe pisar el estado actual de la inversión:
+// solo el apunte más reciente manda en quantity y currentPrice.
+export async function hasLaterHistoryEntry(History, { user, investment, date, excludeId }) {
+  const query = { user, investment, date: { $gt: new Date(date) } };
+  if (excludeId) query._id = { $ne: excludeId };
+  return Boolean(await History.exists(query));
+}
