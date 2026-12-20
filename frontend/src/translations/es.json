@@ -169,6 +169,16 @@
     "includeBusinessAccounts": "Incluir cuentas de negocios"
   },
   "investments": {
+    "split": {
+      "operation": "Split / contrasplit",
+      "tooltip": "Split o contrasplit",
+      "title": "Split o contrasplit",
+      "description": "Cambia los títulos de {name} sin tocar el dinero invertido ni el historial.",
+      "from": "Títulos antiguos",
+      "to": "Pasan a",
+      "preview": "{before} → {after} títulos",
+      "confirm": "Aplicar"
+    },
     "title": "Inversiones",
     "subtitle": "Gestiona tu cartera de inversiones",
     "newInvestment": "Nueva Inversión",
@@ -929,8 +939,12 @@
     "isActive": "Activo",
     "types": {
       "income": "Ingreso",
-      "expense": "Gasto"
+      "expense": "Gasto",
+      "saving": "Ahorro e inversión"
     },
+    "unassigned": "Sin asignar",
+    "actual": "Real",
+    "difference": "Diferencia",
     "viewProjections": "Ver Proyecciones",
     "projections": "Proyecciones",
     "noProjections": "No hay proyecciones disponibles",

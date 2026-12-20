@@ -15,7 +15,8 @@ const forecastSchema = new mongoose.Schema(
     type: {
       type: String,
       required: true,
-      enum: ['income', 'expense'],
+      // saving (FEAT-41): ahorro e inversión; un importe negativo saca de la hucha
+      enum: ['income', 'expense', 'saving'],
     },
     category: {
       type: mongoose.Schema.Types.ObjectId,

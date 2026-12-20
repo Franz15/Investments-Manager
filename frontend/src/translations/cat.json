@@ -169,6 +169,16 @@
     "includeBusinessAccounts": "Incloure comptes de negocis"
   },
   "investments": {
+    "split": {
+      "operation": "Split / contrasplit",
+      "tooltip": "Split o contrasplit",
+      "title": "Split o contrasplit",
+      "description": "Canvia els títols de {name} sense tocar els diners invertits ni l'historial.",
+      "from": "Títols antics",
+      "to": "Passen a",
+      "preview": "{before} → {after} títols",
+      "confirm": "Aplicar"
+    },
     "title": "Inversions",
     "subtitle": "Gestiona la teva cartera d'inversions",
     "newInvestment": "Nova Inversió",
@@ -932,8 +942,12 @@
     "isActive": "Actiu",
     "types": {
       "income": "Ingrés",
-      "expense": "Despesa"
+      "expense": "Despesa",
+      "saving": "Estalvi i inversió"
     },
+    "unassigned": "Sense assignar",
+    "actual": "Real",
+    "difference": "Diferència",
     "viewProjections": "Veure Projeccions",
     "projections": "Projeccions",
     "noProjections": "No hi ha projeccions disponibles",
