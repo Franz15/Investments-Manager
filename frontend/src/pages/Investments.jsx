@@ -12,6 +12,7 @@ import {
   PlusCircle,
   DollarSign,
   MinusCircle,
+  Split,
   CreditCard,
   FileText,
   Calendar,
@@ -77,6 +78,7 @@ const Investments = () => {
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [investmentToDelete, setInvestmentToDelete] = useState(null);
   const [showCloseModal, setShowCloseModal] = useState(false);
+  const [splitForm, setSplitForm] = useState(null); // FEAT-42: { investment, date, from, to, notes }
   const [investmentToClose, setInvestmentToClose] = useState(null);
   const [selectedInvestment, setSelectedInvestment] = useState(null);
   const [showDCAModal, setShowDCAModal] = useState(false);
@@ -612,6 +614,18 @@ const Investments = () => {
     setShowCloseModal(true);
   };
 
+  const handleConfirmSplit = async (e) => {
+    e.preventDefault();
+    try {
+      const { investment, ...payload } = splitForm;
+      await api.post(`/investments/${investment._id}/split`, payload);
+      setSplitForm(null);
+      fetchData();
+    } catch (error) {
+      alert(error.response?.data?.message || error.message);
+    }
+  };
+
   const handleConfirmClose = async (e) => {
     e?.preventDefault?.();
     if (!investmentToClose) return;
@@ -872,6 +886,7 @@ const Investments = () => {
       add: t('investments.actions.addCapital'),
       withdraw: 'Retirar Capital',
       update: 'Actualización',
+      split: t('investments.split.operation'),
     };
     return labels[operation] || operation;
   };
@@ -1855,6 +1870,24 @@ const Investments = () => {
                     >
                       <X className="h-4 w-4" />
                     </button>
+                    {!investment.isAutomatedPortfolio && (
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSplitForm({
+                            investment,
+                            date: new Date().toISOString().split('T')[0],
+                            from: '',
+                            to: '',
+                            notes: '',
+                          });
+                        }}
+                        className="px-2.5 py-2 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
+                        title={t('investments.split.tooltip')}
+                      >
+                        <Split className="h-4 w-4" />
+                      </button>
+                    )}
                     <button
                       onClick={(e) => {
                         e.stopPropagation();
@@ -4253,6 +4286,104 @@ const Investments = () => {
         )}
 
       {/* Modal de confirmación de cierre */}
+      {splitForm &&
+        createPortal(
+          <div
+            className="modal-overlay bg-black/50 dark:bg-black/70 flex items-center justify-center"
+            onClick={() => setSplitForm(null)}
+          >
+            <div className="modal-content max-w-md w-full" onClick={(e) => e.stopPropagation()}>
+              <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100 mb-2">
+                {t('investments.split.title')}
+              </h2>
+              <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
+                {t('investments.split.description', { name: splitForm.investment.name })}
+              </p>
+              <form onSubmit={handleConfirmSplit} className="space-y-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                    {t('investments.closeConfirm.dateLabel')}
+                  </label>
+                  <input
+                    type="date"
+                    className="input-field"
+                    value={splitForm.date}
+                    onChange={(e) => setSplitForm({ ...splitForm, date: e.target.value })}
+                    required
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                      {t('investments.split.from')}
+                    </label>
+                    <input
+                      type="number"
+                      min="1"
+                      step="any"
+                      className="input-field"
+                      value={splitForm.from}
+                      onChange={(e) => setSplitForm({ ...splitForm, from: e.target.value })}
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                      {t('investments.split.to')}
+                    </label>
+                    <input
+                      type="number"
+                      min="1"
+                      step="any"
+                      className="input-field"
+                      value={splitForm.to}
+                      onChange={(e) => setSplitForm({ ...splitForm, to: e.target.value })}
+                      required
+                    />
+                  </div>
+                </div>
+                {Number(splitForm.from) > 0 && Number(splitForm.to) > 0 && (
+                  <p className="p-3 bg-gray-50 dark:bg-gray-700 rounded-lg text-sm text-gray-700 dark:text-gray-200">
+                    {t('investments.split.preview', {
+                      before: splitForm.investment.quantity,
+                      after:
+                        Math.round(
+                          ((splitForm.investment.quantity * Number(splitForm.to)) /
+                            Number(splitForm.from)) *
+                            1e6
+                        ) / 1e6,
+                    })}
+                  </p>
+                )}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                    {t('investments.closeConfirm.notesLabel')}
+                  </label>
+                  <textarea
+                    className="input-field"
+                    rows="2"
+                    value={splitForm.notes}
+                    onChange={(e) => setSplitForm({ ...splitForm, notes: e.target.value })}
+                  />
+                </div>
+                <div className="flex gap-3 pt-2">
+                  <button type="submit" className="flex-1 btn-primary">
+                    {t('investments.split.confirm')}
+                  </button>
+                  <button
+                    type="button"
+                    className="flex-1 btn-secondary"
+                    onClick={() => setSplitForm(null)}
+                  >
+                    {t('common.cancel')}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>,
+          document.body
+        )}
+
       {showCloseModal &&
         investmentToClose &&
         createPortal(
