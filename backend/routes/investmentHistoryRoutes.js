@@ -21,6 +21,7 @@ import {
   resolveOperationAmount,
   getSignedOperationAmount,
 } from '../services/variationEngine.js';
+import { hasLaterHistoryEntry } from '../services/investmentOperations.js';
 
 const router = express.Router();
 
@@ -384,10 +385,18 @@ router.post('/', async (req, res) => {
 
         const updatedEntry = await existingSameDayEntry.save();
 
-        // Actualizar la inversión con los nuevos valores
-        investment.currentPrice = currentPrice;
-        investment.quantity = quantity;
-        await investment.save();
+        // Actualizar la inversión solo si este es el apunte más reciente
+        const isBackdatedUpdate = await hasLaterHistoryEntry(InvestmentHistory, {
+          user: req.userId,
+          investment: investmentId,
+          date: updatedEntry.date,
+          excludeId: updatedEntry._id,
+        });
+        if (!isBackdatedUpdate) {
+          investment.currentPrice = currentPrice;
+          investment.quantity = quantity;
+          await investment.save();
+        }
 
         await recalculateDailyVariationsForInvestmentFromDate(
           investmentId,
@@ -435,10 +444,18 @@ router.post('/', async (req, res) => {
 
     const savedEntry = await historyEntry.save();
 
-    // Actualizar la inversión con los nuevos valores
-    investment.currentPrice = currentPrice;
-    investment.quantity = quantity;
-    await investment.save();
+    // Actualizar la inversión solo si este es el apunte más reciente
+    const isBackdated = await hasLaterHistoryEntry(InvestmentHistory, {
+      user: req.userId,
+      investment: investmentId,
+      date: savedEntry.date,
+      excludeId: savedEntry._id,
+    });
+    if (!isBackdated) {
+      investment.currentPrice = currentPrice;
+      investment.quantity = quantity;
+      await investment.save();
+    }
 
     await recalculateDailyVariationsForInvestmentFromDate(
       investmentId,
