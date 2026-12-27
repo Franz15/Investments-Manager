@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from '../contexts/TranslationContext';
 import { useTheme } from '../contexts/ThemeContext';
+import { useUser } from '../contexts/UserContext';
 import LoadingSpinner from '../components/LoadingSpinner';
 import ToggleChip from '../components/ToggleChip';
 import api from '../services/api';
@@ -34,10 +35,12 @@ import { formatDecimal, numberFormat } from '../utils/format';
 const PortfolioBuilder = () => {
   const { t } = useTranslation();
   const { isDark } = useTheme();
+  const { currentUser } = useUser();
+  const isAdmin = currentUser?.role === 'admin' || currentUser?.id === 'javier';
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [forbidden, setForbidden] = useState(false);
-  const [portfolioData, setPortfolioData] = useState(null);
+  const [config, setConfig] = useState(null);
   const [expandedSections, setExpandedSections] = useState(new Set(['calculator']));
   const [expandedVideos, setExpandedVideos] = useState(new Set());
   const [isMobile, setIsMobile] = useState(
@@ -87,30 +90,17 @@ const PortfolioBuilder = () => {
     ],
   });
 
-  const [esgOnly, setEsgOnly] = useState(false);
-  const rawConfigRef = useRef(null);
+  const configRef = useRef(null); // última config, para las acciones en cola
+  const queueRef = useRef(Promise.resolve());
 
   const [saving, setSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState(null);
-  const [addingExtra, setAddingExtra] = useState(null);
+  const [addingFund, setAddingFund] = useState(null);
+  const [actionError, setActionError] = useState(null); // { key: categoría o 'esg', text }
   const [showResetConfirm, setShowResetConfirm] = useState(false);
   const [resetting, setResetting] = useState(false);
   const [refreshingMetrics, setRefreshingMetrics] = useState(false);
   const [refreshResult, setRefreshResult] = useState(null);
-
-  const handleEsgOnlyChange = async (value) => {
-    setEsgOnly(value);
-    if (rawConfigRef.current) {
-      const updatedConfig = { ...rawConfigRef.current, esgOnly: value };
-      rawConfigRef.current = updatedConfig;
-      setPortfolioData(buildPortfolioDataFromConfig(updatedConfig, t));
-    }
-    try {
-      await api.put('/portfolio-builder/config', { esgOnly: value });
-    } catch (err) {
-      console.error('Error guardando preferencia ESG:', err);
-    }
-  };
 
   // Mapear un fondo de la API al formato que usa la UI
   const mapFundToSection = (f) => ({
@@ -127,21 +117,46 @@ const PortfolioBuilder = () => {
     ratingOverall: f.ratingOverall ?? null,
     notes: f.notes ?? null,
     tags: f.tags ?? [],
-    _seq: f._seq ?? null,
   });
 
-  // Construir datos del portfolio desde config (API: allocation, rvDistribution, funds con showInSection)
-  // Solo se muestran fondos "principales" (Cartera1) + los que el usuario ha añadido como extra.
   const ESG_TAGS = ['esg-alto', 'esg-moderado', 'esg-superficial'];
+  const isEsg = (f) => (f.tags || []).some((tag) => ESG_TAGS.includes(tag));
+
+  // El catálogo guarda las métricas como texto: "4.02%", "-" o null
+  const hasMetric = (value) => Boolean(value) && value !== '-';
+  const formatMetric = (value) => value.replace('.', ',');
+
+  const findFundGroup = (data, category) =>
+    data.sections.flatMap((s) => s.subsections || [s]).find((g) => g.categoryKey === category);
+
+  // Fondos del catálogo que aún no se ven en su sección, el de mejor 12M primero
+  const availableFunds = (data, category) => {
+    const group = findFundGroup(data, category);
+    const shown = new Set(
+      [...(group.distribution || []), ...group.funds].map((f) => f.isin?.trim())
+    );
+    const return12M = (f) => (hasMetric(f.return12M) ? parsePct(f.return12M) : -1000);
+    return data.fundsList
+      .filter(
+        (f) =>
+          f.category === category &&
+          f.isin?.trim() &&
+          !shown.has(f.isin.trim()) &&
+          (!data.esgOnly || isEsg(f))
+      )
+      .sort((a, b) => return12M(b) - return12M(a));
+  };
 
   const renderFundMetrics = (fund) => {
-    const hasReturns = fund.return12M || fund.return3Y || fund.return5Y || fund.return10Y;
-    const hasVol = fund.volatility12M || fund.volatility3Y || fund.volatility5Y;
+    const hasReturns = [fund.return12M, fund.return3Y, fund.return5Y, fund.return10Y].some(
+      hasMetric
+    );
+    const hasVol = [fund.volatility12M, fund.volatility3Y, fund.volatility5Y].some(hasMetric);
     const hasRating = fund.ratingOverall != null;
     if (!hasReturns && !hasVol && !hasRating) return null;
 
     const renderRow = (label, periods) => {
-      const filled = periods.filter(([, v]) => v);
+      const filled = periods.filter(([, v]) => hasMetric(v));
       if (!filled.length) return null;
       return (
         <div className="flex items-baseline gap-2 text-xs">
@@ -150,7 +165,9 @@ const PortfolioBuilder = () => {
             {filled.map(([period, value]) => (
               <span key={period}>
                 <span className="text-gray-400 dark:text-gray-500">{period}</span>{' '}
-                <span className="font-medium text-gray-800 dark:text-gray-200">{value}</span>
+                <span className="font-medium text-gray-800 dark:text-gray-200">
+                  {formatMetric(value)}
+                </span>
               </span>
             ))}
           </span>
@@ -207,12 +224,10 @@ const PortfolioBuilder = () => {
   };
 
   const buildPortfolioDataFromConfig = (config, tFn) => {
-    const allocation = config?.allocation || DEFAULT_PORTFOLIO_ALLOCATION;
-    const rvDist = config?.rvDistribution;
-    const onlyEsg = config?.esgOnly ?? false;
+    const onlyEsg = config.esgOnly ?? false;
     // Deduplicate by isin+category (or name+category when no isin) to guard against DB duplicates
     const seen = new Set();
-    const fundsList = (config?.funds || []).filter((f) => {
+    const fundsList = (config.funds || []).filter((f) => {
       const key = f.isin
         ? `${(f.isin || '').trim()}|${f.category}`
         : `${(f.name || '').trim()}|${f.category}`;
@@ -220,103 +235,38 @@ const PortfolioBuilder = () => {
       seen.add(key);
       return true;
     });
-    const rvDistributionIsins = new Set(
-      (rvDist || []).map((d) => (d.isin || '').trim()).filter(Boolean)
-    );
-    const fundVisible = (f) =>
-      onlyEsg ? (f.tags || []).some((tag) => ESG_TAGS.includes(tag)) : f.showInSection === true;
 
-    const byCategory = (cat, onlyShowInSection = true) => {
-      const extraOrder = (config?.extraFundIsinsByCategory?.[cat] || []).map((s) =>
-        (s || '').trim()
-      );
+    // Recomendados (o todos los responsables, con el filtro) + añadidos - quitados
+    const byCategory = (cat) => {
+      const isinsOf = (lists) => (lists?.[cat] || []).map((s) => (s || '').trim());
+      const extra = isinsOf(config.extraFundIsinsByCategory);
+      const excluded = isinsOf(config.excludedFundIsinsByCategory);
+      const isMain = (f) => (f.tags || []).includes('recomendado');
+      const order = (f) => (isMain(f) ? -1 : extra.indexOf((f.isin || '').trim()));
       return fundsList
-        .filter((f) => f.category === cat && (!onlyShowInSection || fundVisible(f)))
-        .sort((a, b) => {
-          const aMain = (a.tags || []).includes('recomendado');
-          const bMain = (b.tags || []).includes('recomendado');
-          if (aMain !== bMain) return bMain ? 1 : -1; // recomendados first
-          // both extras: preserve insertion order from extraFundIsinsByCategory
-          const aIdx = extraOrder.indexOf((a.isin || '').trim());
-          const bIdx = extraOrder.indexOf((b.isin || '').trim());
-          return (aIdx === -1 ? Infinity : aIdx) - (bIdx === -1 ? Infinity : bIdx);
+        .filter((f) => {
+          const isin = (f.isin || '').trim();
+          if (f.category !== cat || excluded.includes(isin)) return false;
+          return onlyEsg ? isEsg(f) : isMain(f) || extra.includes(isin);
         })
+        .sort((a, b) => order(a) - order(b))
         .map(mapFundToSection);
     };
-    const rvFundsOnlyExtras = () =>
-      fundsList
-        .filter(
-          (f) =>
-            f.category === 'Renta Variable' &&
-            f.showInSection === true &&
-            !rvDistributionIsins.has((f.isin || '').trim())
-        )
-        .map(mapFundToSection);
-
-    const manualByCat = config?.manualFundsByCategory || {};
-    const mapManualFund = (f) => ({
-      name: f.name || '',
-      isin: f.isin ?? null,
-      link: f.link ?? null,
-      volatility12M: f.volatility12M ?? null,
-      return12M: f.return12M ?? null,
-      notes: null,
-      tags: [],
-      _seq: null,
-      _manual: true,
-      _id: f._id,
-    });
-
-    // Enriquecer cada ítem de la distribución RV con datos de fundsList
+    // Enriquecer cada ítem de la distribución RV con los datos actuales del catálogo
     const enrichDistributionItem = (d) => {
       const isin = (d.isin || '').trim();
-      const fund =
-        (isin && fundsList.find((f) => (f.isin || '').trim() === isin)) ||
-        (d.name &&
-          fundsList.find((f) =>
-            (f.name || '').toLowerCase().includes((d.name || '').toLowerCase())
-          )) ||
-        (d.name &&
-          fundsList.find((f) =>
-            (d.name || '').toLowerCase().includes((f.name || '').split(' ')[0].toLowerCase())
-          ));
-      if (fund) {
-        return {
-          amount: null,
-          percentage: d.percentage,
-          name: d.name || fund.name,
-          isin: isin || (fund.isin || '').trim() || null,
-          link: d.link || fund.link || null,
-          return12M: d.return12M ?? fund.return12M ?? null,
-          return3Y: fund.return3Y ?? null,
-          return5Y: fund.return5Y ?? null,
-          return10Y: fund.return10Y ?? null,
-          volatility12M: d.volatility12M ?? fund.volatility12M ?? null,
-          volatility3Y: fund.volatility3Y ?? null,
-          volatility5Y: fund.volatility5Y ?? null,
-          ratingOverall: fund.ratingOverall ?? null,
-          calculatedAmount: d.calculatedAmount ?? null,
-          tags: fund.tags ?? [],
-          _seq: d._seq ?? null,
-        };
-      }
+      const fund = fundsList.find((f) =>
+        isin
+          ? (f.isin || '').trim() === isin
+          : d.name && (f.name || '').toLowerCase().includes(d.name.toLowerCase())
+      );
       return {
-        amount: null,
+        ...mapFundToSection(fund || d),
+        name: (d.name !== isin && d.name) || fund?.name || d.name,
+        isin: isin || (fund?.isin || '').trim() || null,
+        link: d.link || fund?.link || null,
         percentage: d.percentage,
-        name: d.name,
-        isin: d.isin ?? null,
-        link: d.link ?? null,
-        return12M: d.return12M ?? null,
-        return3Y: null,
-        return5Y: null,
-        return10Y: null,
-        volatility12M: d.volatility12M ?? null,
-        volatility3Y: null,
-        volatility5Y: null,
-        ratingOverall: null,
         calculatedAmount: d.calculatedAmount ?? null,
-        tags: [],
-        _seq: d._seq ?? null,
       };
     };
 
@@ -327,25 +277,10 @@ const PortfolioBuilder = () => {
           title: tFn('portfolioBuilder.sections.monetarios.title'),
           icon: PiggyBank,
           description: DEFAULT_SECTION_DESCRIPTIONS[2] || '',
-          funds: [
-            ...byCategory('Monetarios'),
-            ...(manualByCat['Monetarios'] || []).map(mapManualFund),
-          ],
+          funds: byCategory('Monetarios'),
           categoryKey: 'Monetarios',
           tips: DEFAULT_SECTION_TIPS[2] || [],
           videos: DEFAULT_SECTION_VIDEOS[2] || [],
-        },
-        {
-          number: 3,
-          title: tFn('portfolioBuilder.sections.rentaVariable.title'),
-          icon: TrendingUp,
-          description: DEFAULT_SECTION_DESCRIPTIONS[3] || '',
-          totalAmount: allocation.categories?.find((c) => c.name === 'RV')?.amount ?? 30000,
-          distribution: (rvDist || []).map(enrichDistributionItem),
-          funds: rvFundsOnlyExtras(),
-          categoryKey: 'Renta Variable',
-          tips: DEFAULT_SECTION_TIPS[3] || [],
-          videos: DEFAULT_SECTION_VIDEOS[3] || [],
         },
         {
           number: 4,
@@ -357,47 +292,46 @@ const PortfolioBuilder = () => {
             {
               name: tFn('portfolioBuilder.sections.subsections.rfCortoPlazo.name'),
               description: tFn('portfolioBuilder.sections.subsections.rfCortoPlazo.description'),
-              funds: [
-                ...byCategory('RF corto plazo'),
-                ...(manualByCat['RF corto plazo'] || []).map(mapManualFund),
-              ],
+              funds: byCategory('RF corto plazo'),
               categoryKey: 'RF corto plazo',
             },
             {
               name: tFn('portfolioBuilder.sections.subsections.rfMedioPlazo.name'),
               description: tFn('portfolioBuilder.sections.subsections.rfMedioPlazo.description'),
-              funds: [
-                ...byCategory('RF medio plazo'),
-                ...(manualByCat['RF medio plazo'] || []).map(mapManualFund),
-              ],
+              funds: byCategory('RF medio plazo'),
               categoryKey: 'RF medio plazo',
             },
           ],
           videos: DEFAULT_SECTION_VIDEOS[4] || [],
         },
         {
+          number: 3,
+          title: tFn('portfolioBuilder.sections.rentaVariable.title'),
+          icon: TrendingUp,
+          description: DEFAULT_SECTION_DESCRIPTIONS[3] || '',
+          // Los pesos de RV son del conjunto elegido; con el filtro se listan los responsables
+          distribution: onlyEsg ? [] : (config.rvDistribution || []).map(enrichDistributionItem),
+          funds: onlyEsg ? byCategory('Renta Variable') : [],
+          categoryKey: 'Renta Variable',
+          tips: DEFAULT_SECTION_TIPS[3] || [],
+          videos: DEFAULT_SECTION_VIDEOS[3] || [],
+        },
+        {
           number: 5,
           title: tFn('portfolioBuilder.sections.alternativos.title'),
           icon: Layers,
           description: tFn('portfolioBuilder.sections.alternativos.description'),
-          funds: [
-            ...byCategory('Alternativos'),
-            ...(manualByCat['Alternativos'] || []).map(mapManualFund),
-          ],
+          funds: byCategory('Alternativos'),
           categoryKey: 'Alternativos',
           videos: DEFAULT_SECTION_VIDEOS[5] || [],
         },
       ],
-      portfolioAllocation: allocation,
-      detailedAllocation: {},
-      fundsList: fundsList,
-      extraFundIsinsByCategory: config?.extraFundIsinsByCategory || {},
-      excludedFundIsinsByCategory: config?.excludedFundIsinsByCategory || {},
-      manualFundsByCategory: manualByCat,
+      fundsList,
+      esgOnly: onlyEsg,
     };
   };
 
-  const loadConfig = React.useCallback(() => {
+  const loadConfig = () => {
     setLoading(true);
     setError(null);
     setForbidden(false);
@@ -405,10 +339,8 @@ const PortfolioBuilder = () => {
       .get('/portfolio-builder/config')
       .then((res) => {
         const config = res.data;
-        rawConfigRef.current = config;
-        setEsgOnly(config.esgOnly ?? false);
-        const processedData = buildPortfolioDataFromConfig(config, t);
-        setPortfolioData(processedData);
+        configRef.current = config;
+        setConfig(config);
 
         const allocation = config.allocation || DEFAULT_PORTFOLIO_ALLOCATION;
         const totalAmount = allocation.totalAmountCalculated ?? 120000;
@@ -444,271 +376,150 @@ const PortfolioBuilder = () => {
         }
       })
       .finally(() => setLoading(false));
-  }, [t]);
+  };
 
   useEffect(() => {
     loadConfig();
-  }, [loadConfig]);
+  }, []);
 
-  const addExtraFund = async (category, isin = null) => {
-    if (!category) return;
-    setAddingExtra(category);
-    const newSeq = Date.now();
-    try {
-      const res = await api.post('/portfolio-builder/config/extra-fund', {
-        category,
-        ...(isin ? { isin: (isin || '').trim() } : {}),
-      });
-      const { extraFundIsinsByCategory, excludedFundIsinsByCategory, addedIsin } = res.data || {};
-      if (!addedIsin && !res.data) {
-        setAddingExtra(null);
+  const updateConfig = (patch) => {
+    configRef.current = { ...configRef.current, ...patch };
+    setConfig(configRef.current);
+  };
+
+  // Los cambios de fondos se guardan al momento y de uno en uno: el servidor reescribe la
+  // lista entera, así que dos peticiones a la vez se pisarían.
+  const persist = (key, action, onError) => {
+    queueRef.current = queueRef.current.then(async () => {
+      try {
+        await action();
+        setActionError(null);
+      } catch (err) {
+        console.error('Error guardando en Portfolio Builder:', err);
+        onError?.();
+        setActionError({
+          key,
+          text: err.response?.data?.message || 'No se ha podido guardar el cambio',
+        });
+      }
+    });
+    return queueRef.current;
+  };
+
+  const handleEsgOnlyChange = (value) => {
+    updateConfig({ esgOnly: value });
+    persist(
+      'esg',
+      () => api.put('/portfolio-builder/config', { esgOnly: value }),
+      () => updateConfig({ esgOnly: !value })
+    );
+  };
+
+  // La distribución de RV lleva pesos propios; el resto de categorías se reparte a partes iguales
+  const usesRvDistribution = (category) =>
+    category === 'Renta Variable' && !configRef.current.esgOnly;
+
+  const saveRvDistribution = async (distribution) => {
+    const res = await api.put('/portfolio-builder/config', {
+      rvDistribution: distribution.map((d) => ({
+        percentage: d.percentage,
+        name: d.name,
+        isin: d.isin,
+        link: d.link,
+        volatility12M: d.volatility12M,
+        return12M: d.return12M,
+        calculatedAmount: d.calculatedAmount ?? null,
+      })),
+    });
+    updateConfig({ rvDistribution: res.data.rvDistribution });
+  };
+
+  const applyFundLists = ({ data }) =>
+    updateConfig({
+      extraFundIsinsByCategory: data.extraFundIsinsByCategory,
+      excludedFundIsinsByCategory: data.excludedFundIsinsByCategory,
+    });
+
+  // Sin isin añade el de mejor rentabilidad a 12 meses de los que quedan
+  const addFund = async (category, isin = null) => {
+    setAddingFund(category);
+    await persist(category, async () => {
+      const data = buildPortfolioDataFromConfig(configRef.current, t);
+      const available = availableFunds(data, category);
+      const fund = isin ? available.find((f) => f.isin.trim() === isin) : available[0];
+      if (!fund) return;
+      if (!usesRvDistribution(category)) {
+        applyFundLists(
+          await api.post('/portfolio-builder/config/extra-fund', {
+            category,
+            isin: fund.isin.trim(),
+          })
+        );
         return;
       }
-      const isinNorm = (addedIsin || '').trim();
-      const catKey = String(category).trim();
-      setPortfolioData((prev) => {
-        if (!prev?.fundsList) return prev;
-        const updatedFundsList = prev.fundsList.map((f) =>
-          (f.isin || '').trim() === isinNorm && f.category === catKey
-            ? { ...f, showInSection: true }
-            : f
+      // El nuevo entra empatando con el menor y el resto cede de forma PROPORCIONAL:
+      // x = 100·min/(100+min); los existentes se escalan por (100-x)/100. Se guardan con
+      // decimales para que añadir y quitar sea reversible (al mostrar se redondea).
+      const dist = findFundGroup(data, category).distribution;
+      const pcts = dist.map((d) => parsePct(d.percentage));
+      const min = Math.min(...pcts);
+      const newPct = dist.length > 0 ? (100 * min) / (100 + min) : 100;
+      await saveRvDistribution([
+        ...dist.map((d, i) => ({
+          ...d,
+          percentage: `${((pcts[i] * (100 - newPct)) / 100).toFixed(4)}%`,
+        })),
+        { ...mapFundToSection(fund), percentage: `${newPct.toFixed(4)}%` },
+      ]);
+    });
+    setAddingFund(null);
+  };
+
+  const removeFund = (category, fund) =>
+    persist(category, async () => {
+      if (!usesRvDistribution(category)) {
+        applyFundLists(
+          await api.delete('/portfolio-builder/config/extra-fund', {
+            params: { category, isin: fund.isin.trim() },
+          })
         );
-        // En RV el fondo nuevo entra en la DISTRIBUCIÓN (con peso), no como extra suelto,
-        // para que muestre %. Recibe el % más bajo actual y se resta ese total a partes
-        // iguales del resto (mantiene la suma en 100%).
-        if (catKey === 'Renta Variable') {
-          const foundFund = prev.fundsList.find(
-            (f) => (f.isin || '').trim() === isinNorm && f.category === catKey
-          );
-          if (foundFund) {
-            return {
-              ...prev,
-              fundsList: updatedFundsList,
-              extraFundIsinsByCategory:
-                extraFundIsinsByCategory || prev.extraFundIsinsByCategory || {},
-              excludedFundIsinsByCategory:
-                excludedFundIsinsByCategory ?? prev.excludedFundIsinsByCategory ?? {},
-              sections: prev.sections.map((s) => {
-                if (s.number !== 3) return s;
-                const dist = s.distribution || [];
-                // si ya está en la distribución, no duplicar
-                if (dist.some((d) => (d.isin || '').trim() === isinNorm)) return s;
-                const currentPcts = dist.map((d) => parsePct(d.percentage));
-                const n = currentPcts.length;
-                // El nuevo entra empatando con el menor y el resto cede de forma
-                // PROPORCIONAL (el grande cede más): x = 100·min/(100+min); los
-                // existentes se escalan por (100-x)/100. Se guardan con decimales
-                // para que añadir/retirar sea reversible (display redondea aparte).
-                const minExisting = n > 0 ? Math.min(...currentPcts) : 0;
-                const newPct = n > 0 ? (100 * minExisting) / (100 + minExisting) : 100;
-                const scale = (100 - newPct) / 100;
-                const newItem = {
-                  ...mapFundToSection({ ...foundFund, _seq: newSeq }),
-                  amount: null,
-                  calculatedAmount: null,
-                  percentage: `${newPct.toFixed(4)}%`,
-                };
-                const newDist = dist.map((d, i) => ({
-                  ...d,
-                  percentage: `${(currentPcts[i] * scale).toFixed(4)}%`,
-                }));
-                newDist.push(newItem);
-                return { ...s, distribution: newDist };
-              }),
-            };
-          }
-        }
-        const rvSection = prev.sections?.find((s) => s.number === 3);
-        const syntheticConfig = {
-          allocation: prev.portfolioAllocation,
-          rvDistribution: rvSection?.distribution ?? [],
-          funds: updatedFundsList,
-          extraFundIsinsByCategory: extraFundIsinsByCategory || prev.extraFundIsinsByCategory || {},
-          excludedFundIsinsByCategory:
-            excludedFundIsinsByCategory ?? prev.excludedFundIsinsByCategory ?? {},
-        };
-        return buildPortfolioDataFromConfig(syntheticConfig, t);
-      });
-    } catch (err) {
-      console.error('Error al añadir fondo extra:', err);
-    } finally {
-      setAddingExtra(null);
-    }
-  };
+        return;
+      }
+      // Lo que queda se escala hasta sumar 100 (inverso exacto de añadir)
+      const data = buildPortfolioDataFromConfig(configRef.current, t);
+      const dist = findFundGroup(data, category).distribution.filter((d) =>
+        fund.isin ? d.isin !== fund.isin : d.name !== fund.name
+      );
+      const sum = dist.reduce((total, d) => total + parsePct(d.percentage), 0);
+      await saveRvDistribution(
+        dist.map((d) => ({
+          ...d,
+          percentage: `${(sum > 0 ? (parsePct(d.percentage) * 100) / sum : 100 / dist.length).toFixed(4)}%`,
+        }))
+      );
+    });
 
-  const removeExtraFund = async (category, isin) => {
-    if (!category || !isin) return;
-    const catKey = String(category).trim();
-    const isinNorm = (isin || '').trim();
-    try {
-      const res = await api.delete('/portfolio-builder/config/extra-fund', {
-        params: { category: catKey, isin: isinNorm },
-      });
-      const { extraFundIsinsByCategory, excludedFundIsinsByCategory } = res.data || {};
-      setPortfolioData((prev) => {
-        if (!prev?.fundsList) return prev;
-        const updatedFundsList = prev.fundsList.map((f) =>
-          f.category === catKey && (f.isin || '').trim() === isinNorm
-            ? { ...f, showInSection: false }
-            : f
-        );
-        // For RV extras, remove directly from section.funds to preserve _seq on remaining items
-        if (catKey === 'Renta Variable') {
-          return {
-            ...prev,
-            fundsList: updatedFundsList,
-            extraFundIsinsByCategory:
-              extraFundIsinsByCategory ?? prev.extraFundIsinsByCategory ?? {},
-            excludedFundIsinsByCategory:
-              excludedFundIsinsByCategory ?? prev.excludedFundIsinsByCategory ?? {},
-            sections: prev.sections.map((s) => {
-              if (s.number !== 3) return s;
-              return {
-                ...s,
-                funds: (s.funds || []).filter((f) => (f.isin || '').trim() !== isinNorm),
-              };
-            }),
-          };
-        }
-        const syntheticConfig = {
-          allocation: prev.portfolioAllocation,
-          rvDistribution: prev.sections?.find((s) => s.number === 3)?.distribution ?? [],
-          funds: updatedFundsList,
-          extraFundIsinsByCategory: extraFundIsinsByCategory ?? prev.extraFundIsinsByCategory ?? {},
-          excludedFundIsinsByCategory:
-            excludedFundIsinsByCategory ?? prev.excludedFundIsinsByCategory ?? {},
-        };
-        return buildPortfolioDataFromConfig(syntheticConfig, t);
-      });
-    } catch (err) {
-      console.error('Error al eliminar fondo extra:', err);
-    }
-  };
-
-  // Añadir un slot manual vacío a cualquier sección no-RV (persiste en BBDD)
-  const addManualFundToSection = async (categoryKey) => {
-    if (!categoryKey) return;
-    try {
-      const res = await api.post('/portfolio-builder/config/manual-fund', {
-        category: categoryKey,
-      });
-      const { manualFundsByCategory, addedId } = res.data || {};
-      if (!addedId) return;
-      const newSeq = Date.now();
-      const newFund = {
-        name: '',
-        isin: null,
-        link: null,
-        volatility12M: null,
-        return12M: null,
-        notes: null,
-        tags: [],
-        _seq: newSeq,
-        _manual: true,
-        _id: addedId,
-      };
-      setPortfolioData((prev) => {
-        if (!prev?.sections) return prev;
-        return {
-          ...prev,
-          manualFundsByCategory: manualFundsByCategory || prev.manualFundsByCategory || {},
-          sections: prev.sections.map((s) => {
-            if (s.number !== 3 && s.categoryKey === categoryKey) {
-              return { ...s, funds: [...(s.funds || []), newFund] };
-            }
-            if (s.number === 4 && s.subsections) {
-              const hasMatch = s.subsections.some((sub) => sub.categoryKey === categoryKey);
-              if (!hasMatch) return s;
-              return {
-                ...s,
-                subsections: s.subsections.map((sub) =>
-                  sub.categoryKey === categoryKey
-                    ? { ...sub, funds: [...(sub.funds || []), newFund] }
-                    : sub
-                ),
-              };
-            }
-            return s;
-          }),
-        };
-      });
-    } catch (err) {
-      console.error('Error al añadir fondo manual:', err);
-    }
-  };
-
-  // Eliminar un slot manual de cualquier sección no-RV (por _id, persiste en BBDD)
-  const removeManualFundFromSection = async (categoryKey, id) => {
-    if (!categoryKey || !id) return;
-    try {
-      const res = await api.delete('/portfolio-builder/config/manual-fund', {
-        params: { category: categoryKey, id },
-      });
-      const { manualFundsByCategory } = res.data || {};
-      setPortfolioData((prev) => {
-        if (!prev?.sections) return prev;
-        return {
-          ...prev,
-          manualFundsByCategory: manualFundsByCategory || prev.manualFundsByCategory || {},
-          sections: prev.sections.map((s) => {
-            if (s.number !== 3 && s.categoryKey === categoryKey) {
-              return { ...s, funds: (s.funds || []).filter((f) => f._id !== id) };
-            }
-            if (s.number === 4 && s.subsections) {
-              const hasMatch = s.subsections.some((sub) => sub.categoryKey === categoryKey);
-              if (!hasMatch) return s;
-              return {
-                ...s,
-                subsections: s.subsections.map((sub) =>
-                  sub.categoryKey === categoryKey
-                    ? { ...sub, funds: (sub.funds || []).filter((f) => f._id !== id) }
-                    : sub
-                ),
-              };
-            }
-            return s;
-          }),
-        };
-      });
-    } catch (err) {
-      console.error('Error al eliminar fondo manual:', err);
-    }
-  };
-
-  // Guardar config en la API (asignación + distribución RV)
+  // Guardar monto y pesos (los fondos ya se guardan al añadirlos o quitarlos)
   const savePortfolioConfig = async () => {
-    if (!portfolioData) return;
     setSaving(true);
     setSaveMessage(null);
     try {
-      const rvSection = portfolioData.sections?.find((s) => s.number === 3);
-      const rvDistribution = (rvSection?.distribution || []).map((d) => ({
-        percentage: d.percentage,
-        name: d.name,
-        isin: d.isin ?? null,
-        link: d.link ?? null,
-        volatility12M: d.volatility12M ?? null,
-        return12M: d.return12M ?? null,
-        calculatedAmount: d.calculatedAmount ?? null,
-      }));
-
+      const totalAmount = calculatorData.totalAmount || 0;
       const allocation = {
-        totalAmountCalculated: calculatorData.totalAmount,
-        totalReturn: portfolioData.portfolioAllocation?.totalReturn ?? '5.73%',
-        categories: calculatorData.categories.map((cat) => ({
+        totalAmountCalculated: totalAmount,
+        totalReturn: allocationValues.totalReturn,
+        categories: allocationValues.categories.map((cat) => ({
           name: cat.name,
           expectedReturn: `${cat.expectedReturn}%`,
-          weight: `${cat.weight}%`,
-          portfolioReturn: `${((cat.expectedReturn * cat.weight) / 100).toFixed(2)}%`,
-          amount: Math.round((calculatorData.totalAmount * cat.weight) / 100),
+          weight: `${parseFloat(cat.weight) || 0}%`,
+          portfolioReturn: `${(cat.portfolioReturn * 100).toFixed(2)}%`,
+          amount: Math.round(cat.amount),
           description: cat.description || null,
         })),
       };
 
-      await api.put('/portfolio-builder/config', {
-        allocation,
-        rvDistribution,
-      });
+      await queueRef.current;
+      await api.put('/portfolio-builder/config', { allocation });
       setSaveMessage({ type: 'success', text: 'Configuración guardada' });
       setTimeout(() => setSaveMessage(null), 3000);
     } catch (err) {
@@ -728,28 +539,33 @@ const PortfolioBuilder = () => {
     try {
       const res = await api.post('/portfolio-funds/refresh-metrics');
       const { updated, failed } = res.data;
+      // Solo se recargan los fondos: el monto y los pesos pueden estar sin guardar
+      const fresh = await api.get('/portfolio-builder/config');
+      updateConfig({ funds: fresh.data.funds });
       setRefreshResult({ updated, failed });
-      // Recargar la config para mostrar los nuevos valores
-      await loadConfig();
-      setTimeout(() => setRefreshResult(null), 5000);
     } catch (err) {
       setRefreshResult({ error: err.response?.data?.message || err.message });
-      setTimeout(() => setRefreshResult(null), 5000);
     } finally {
       setRefreshingMetrics(false);
+      setTimeout(() => setRefreshResult(null), 5000);
     }
   };
 
   // Resetear configuración a los valores por defecto
   const resetPortfolioConfig = async () => {
     setResetting(true);
+    setSaveMessage(null);
     try {
+      await queueRef.current;
       await api.post('/portfolio-builder/config/reset');
-      setShowResetConfirm(false);
       await loadConfig();
     } catch (err) {
-      console.error('Error al resetear configuración:', err);
+      setSaveMessage({
+        type: 'error',
+        text: err.response?.data?.message || err.message || 'Error al resetear',
+      });
     } finally {
+      setShowResetConfirm(false);
       setResetting(false);
     }
   };
@@ -778,86 +594,6 @@ const PortfolioBuilder = () => {
       }
     }
     return rounded;
-  };
-
-  // Añadir un fondo a la distribución RV; se ajustan % manteniendo proporción (nuevo recibe parte, el resto se escala)
-  const addRvFundToDistribution = () => {
-    const newSeq = Date.now();
-    setPortfolioData((prev) => {
-      if (!prev?.sections) return prev;
-      return {
-        ...prev,
-        sections: prev.sections.map((s) => {
-          if (s.number !== 3) return s;
-          const dist = s.distribution || [];
-          const currentPcts = dist.map((d) => parsePct(d.percentage));
-          const defaultNewPct = 10;
-          const sumExisting = currentPcts.reduce((a, b) => a + b, 0) || 100;
-          const scale = sumExisting > 0 ? (100 - defaultNewPct) / sumExisting : 1;
-          const newPcts = redistributePercentages([
-            ...currentPcts.map((p) => p * scale),
-            defaultNewPct,
-          ]);
-          const newDist = newPcts.map((pct, i) =>
-            i < dist.length
-              ? { ...dist[i], percentage: `${newPcts[i]}%` }
-              : {
-                  percentage: `${newPcts[i]}%`,
-                  name: '',
-                  isin: null,
-                  link: null,
-                  volatility12M: null,
-                  return12M: null,
-                  calculatedAmount: null,
-                  _seq: newSeq,
-                }
-          );
-          return { ...s, distribution: newDist };
-        }),
-      };
-    });
-  };
-
-  // Actualizar un fondo en la distribución RV
-  const updateRvFundInDistribution = (idx, updates) => {
-    setPortfolioData((prev) => {
-      if (!prev?.sections) return prev;
-      return {
-        ...prev,
-        sections: prev.sections.map((s) => {
-          if (s.number !== 3 || !s.distribution) return s;
-          const nextDist = [...s.distribution];
-          if (idx < 0 || idx >= nextDist.length) return s;
-          nextDist[idx] = { ...nextDist[idx], ...updates };
-          return { ...s, distribution: nextDist };
-        }),
-      };
-    });
-  };
-
-  // Eliminar un fondo de la distribución RV; el resto se escala de forma PROPORCIONAL
-  // hasta sumar 100 (inverso exacto del añadir proporcional → añadir y quitar restaura
-  // los % originales). Se guarda con decimales para evitar drift por redondeo.
-  const removeRvFundFromDistribution = (idx) => {
-    setPortfolioData((prev) => {
-      if (!prev?.sections) return prev;
-      return {
-        ...prev,
-        sections: prev.sections.map((s) => {
-          if (s.number !== 3 || !s.distribution) return s;
-          const dist = s.distribution.filter((_, i) => i !== idx);
-          if (dist.length === 0) return { ...s, distribution: [] };
-          const pcts = dist.map((d) => parsePct(d.percentage));
-          const sum = pcts.reduce((a, b) => a + b, 0);
-          const scale = sum > 0 ? 100 / sum : 1;
-          const nextDist = dist.map((d, i) => ({
-            ...d,
-            percentage: `${(pcts[i] * scale).toFixed(4)}%`,
-          }));
-          return { ...s, distribution: nextDist };
-        }),
-      };
-    });
   };
 
   // Formatear moneda
@@ -1025,9 +761,10 @@ const PortfolioBuilder = () => {
   };
 
   // Calcular la suma total de pesos
-  const totalWeightSum = allocationValues.categories.reduce(
-    (sum, cat) => sum + (parseFloat(cat.weight) || 0),
-    0
+  const totalWeightSum = Number(
+    allocationValues.categories
+      .reduce((sum, cat) => sum + (parseFloat(cat.weight) || 0), 0)
+      .toFixed(2)
   );
 
   // Calcular perfil de riesgo de la cartera basándose en la rentabilidad esperada
@@ -1191,40 +928,20 @@ const PortfolioBuilder = () => {
   // Ajusta el peso de una categoría limitándolo a lo que queda hasta 100%.
   // Compartido por la tabla (desktop) y las tarjetas (móvil).
   const handleWeightChange = (index, rawValue) => {
-    const newValue = parseFloat(rawValue) || 0;
-    const sumOfOthers = calculatorData.categories.reduce((sum, cat, idx) => {
-      if (idx === index) return sum;
-      return sum + (parseFloat(cat.weight) || 0);
-    }, 0);
-    const maxAllowed = 100 - sumOfOthers;
-    const limitedValue = Math.min(Math.max(0, newValue), maxAllowed);
-    const newCategories = [...calculatorData.categories];
-    newCategories[index].weight = limitedValue;
-    setCalculatorData({ ...calculatorData, categories: newCategories });
-  };
-
-  // Función para calcular el monto de un fondo basado en la categoría
-  const calculateFundAmount = (section, subsection = null) => {
-    if (!portfolioData || !calculatorData) return null;
-
-    const categoryName = getCategoryName(section, subsection);
-    if (!categoryName) return null;
-
-    const categoryTotalAmount = calculateCategoryTotal(categoryName);
-
-    // Determinar los fondos de esta categoría
-    let funds = [];
-    if (subsection && subsection.funds) {
-      funds = subsection.funds;
-    } else if (section.funds) {
-      funds = section.funds;
-    }
-
-    if (funds.length === 0) return null;
-
-    // Distribuir equitativamente entre los fondos
-    const amountPerFund = categoryTotalAmount / funds.length;
-    return amountPerFund;
+    const sumOfOthers = calculatorData.categories.reduce(
+      (sum, cat, idx) => (idx === index ? sum : sum + (parseFloat(cat.weight) || 0)),
+      0
+    );
+    const maxAllowed = Math.max(0, Number((100 - sumOfOthers).toFixed(2)));
+    // El campo vacío se queda vacío: convertirlo en 0 impedía teclear "22.5" y dejaba "07"
+    const weight =
+      rawValue === '' ? '' : Math.min(Math.max(0, parseFloat(rawValue) || 0), maxAllowed);
+    setCalculatorData({
+      ...calculatorData,
+      categories: calculatorData.categories.map((cat, idx) =>
+        idx === index ? { ...cat, weight } : cat
+      ),
+    });
   };
 
   // Funciones para toggle de secciones
@@ -1256,25 +973,11 @@ const PortfolioBuilder = () => {
     });
   };
 
+  const portfolioData = config && buildPortfolioDataFromConfig(config, t);
+  const esgOnly = config?.esgOnly ?? false;
+
   if (loading) {
     return <LoadingSpinner />;
-  }
-
-  if (error) {
-    return (
-      <div className="space-y-8">
-        <div className="mb-2">
-          <h1 className="text-2xl font-semibold text-gray-900 dark:text-gray-100 mb-2 tracking-tight">
-            {t('portfolioBuilder.title')}
-          </h1>
-        </div>
-        <div className="card">
-          <div className="p-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-md">
-            <p className="text-sm text-red-800 dark:text-red-200">{error}</p>
-          </div>
-        </div>
-      </div>
-    );
   }
 
   if (forbidden) {
@@ -1302,6 +1005,23 @@ const PortfolioBuilder = () => {
     );
   }
 
+  if (error) {
+    return (
+      <div className="space-y-8">
+        <div className="mb-2">
+          <h1 className="text-2xl font-semibold text-gray-900 dark:text-gray-100 mb-2 tracking-tight">
+            {t('portfolioBuilder.title')}
+          </h1>
+        </div>
+        <div className="card">
+          <div className="p-4 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-md">
+            <p className="text-sm text-red-800 dark:text-red-200">{error}</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   if (!portfolioData) {
     return <LoadingSpinner />;
   }
@@ -1321,6 +1041,11 @@ const PortfolioBuilder = () => {
               onChange={handleEsgOnlyChange}
               label="Solo fondos responsables"
             />
+            {actionError?.key === 'esg' && (
+              <p role="alert" className="text-sm text-red-600 dark:text-red-400 mt-1">
+                {actionError.text}
+              </p>
+            )}
           </div>
         </div>
       </div>
@@ -1364,10 +1089,11 @@ const PortfolioBuilder = () => {
               <input
                 type="number"
                 value={calculatorData.totalAmount}
+                min="0"
                 onChange={(e) =>
                   setCalculatorData({
                     ...calculatorData,
-                    totalAmount: parseFloat(e.target.value) || 0,
+                    totalAmount: e.target.value && Math.max(0, parseFloat(e.target.value) || 0),
                   })
                 }
                 className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-[#1d1d1f] text-gray-900 dark:text-gray-100 text-lg font-semibold"
@@ -1809,24 +1535,26 @@ const PortfolioBuilder = () => {
                   <button
                     type="button"
                     onClick={savePortfolioConfig}
-                    disabled={saving || !portfolioData}
+                    disabled={saving}
                     className="btn-primary flex flex-1 sm:flex-none justify-center items-center disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     <Save className="h-4 w-4 mr-2" />
                     {saving ? 'Guardando…' : 'Guardar cambios'}
                   </button>
-                  <button
-                    type="button"
-                    onClick={refreshFundMetrics}
-                    disabled={refreshingMetrics}
-                    className="px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300 flex flex-shrink-0 items-center justify-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
-                    title="Actualizar rentabilidad y volatilidad 12M desde Morningstar"
-                  >
-                    <RefreshCw className={`h-4 w-4 ${refreshingMetrics ? 'animate-spin' : ''}`} />
-                    <span className="hidden sm:inline">
-                      {refreshingMetrics ? 'Actualizando…' : 'Actualizar métricas'}
-                    </span>
-                  </button>
+                  {isAdmin && (
+                    <button
+                      type="button"
+                      onClick={refreshFundMetrics}
+                      disabled={refreshingMetrics}
+                      className="px-3 py-2 text-sm rounded-lg border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300 flex flex-shrink-0 items-center justify-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
+                      title="Actualizar rentabilidad y volatilidad 12M desde Morningstar"
+                    >
+                      <RefreshCw className={`h-4 w-4 ${refreshingMetrics ? 'animate-spin' : ''}`} />
+                      <span className="hidden sm:inline">
+                        {refreshingMetrics ? 'Actualizando…' : 'Actualizar métricas'}
+                      </span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={() => setShowResetConfirm(true)}
@@ -1869,51 +1597,18 @@ const PortfolioBuilder = () => {
         .flatMap((section) => {
           // Si es Renta Fija (sección 4), expandir las subsecciones como cards separadas
           if (section.number === 4 && section.subsections && section.subsections.length > 0) {
-            return section.subsections
-              .sort((a, b) => {
-                // Ordenar: Renta Fija Corto Plazo primero, luego Renta Fija Medio Plazo
-                if (a.name === 'Renta Fija Corto Plazo') return -1;
-                if (b.name === 'Renta Fija Corto Plazo') return 1;
-                if (a.name === 'Renta Fija Medio Plazo') return -1;
-                if (b.name === 'Renta Fija Medio Plazo') return 1;
-                return 0;
-              })
-              .map((subsection) => ({
-                ...section,
-                isSubsection: true,
-                subsectionData: {
-                  ...subsection,
-                  // Pasar la nota de la sección principal a las subsecciones si no tienen una propia
-                  note: subsection.note || section.note || null,
-                },
-                subsectionName: subsection.name,
-                // Asignar números de orden para el sorting: Renta Fija Corto Plazo = 2, Renta Fija Medio Plazo = 3
-                subsectionOrder: subsection.name === 'Renta Fija Corto Plazo' ? 2 : 3,
-              }));
+            return section.subsections.map((subsection) => ({
+              ...section,
+              isSubsection: true,
+              subsectionData: {
+                ...subsection,
+                // Pasar la nota de la sección principal a las subsecciones si no tienen una propia
+                note: subsection.note || section.note || null,
+              },
+              subsectionName: subsection.name,
+            }));
           }
           return [section];
-        })
-        .sort((a, b) => {
-          // Ordenar según el orden de la calculadora: Monetarios, RF Corto, RF Medio, RV, Alternativos
-          const orderA = a.isSubsection
-            ? a.subsectionOrder
-            : a.number === 2
-              ? 1
-              : a.number === 3
-                ? 4
-                : a.number === 5
-                  ? 5
-                  : 99;
-          const orderB = b.isSubsection
-            ? b.subsectionOrder
-            : b.number === 2
-              ? 1
-              : b.number === 3
-                ? 4
-                : b.number === 5
-                  ? 5
-                  : 99;
-          return orderA - orderB;
         })
         .map((section) => {
           // Si es una subsección de Renta Fija, usar datos de la subsección
@@ -1922,6 +1617,8 @@ const PortfolioBuilder = () => {
           // categoryKey para fondos extra / eliminar: en subsecciones viene de subsection, si no de section
           const currentCategoryKey =
             (isSubsection && subsection?.categoryKey) || section?.categoryKey;
+          const availableToAdd = availableFunds(portfolioData, currentCategoryKey);
+          const isAdding = addingFund === currentCategoryKey;
           // Función para formatear títulos con nombres completos
           const formatDisplayTitle = (title) => {
             if (title.includes('RF Corto Plazo')) {
@@ -1963,7 +1660,7 @@ const PortfolioBuilder = () => {
 
           const displayTitle = isSubsection
             ? translateSubsectionName(section.subsectionName)
-            : `${section.number}. ${translateSectionTitle(section.number, section.title)}`;
+            : translateSectionTitle(section.number, section.title);
 
           // Función para formatear descripciones eliminando diminutivos y traduciendo
           const formatDescription = (description) => {
@@ -2145,31 +1842,6 @@ const PortfolioBuilder = () => {
                     const categoryName = getCategoryName(section);
                     const dynamicTotal = calculateCategoryTotal(categoryName);
 
-                    // Merge distribution slots and extra funds into a single list.
-                    // Items with _seq (added this session) sort chronologically;
-                    // items without _seq (loaded from DB) keep their natural load order and come first.
-                    const mergedItems = [
-                      ...(section.distribution || []).map((item, realIdx) => ({
-                        ...item,
-                        _type: 'dist',
-                        _realIdx: realIdx,
-                        _loadOrder: realIdx,
-                      })),
-                      ...(section.funds || []).map((fund, idx) => ({
-                        ...fund,
-                        _type: 'extra',
-                        _realIdx: idx,
-                        _loadOrder: (section.distribution || []).length + idx,
-                      })),
-                    ].sort((a, b) => {
-                      const aSeq = a._seq ?? null;
-                      const bSeq = b._seq ?? null;
-                      if (aSeq === null && bSeq === null) return a._loadOrder - b._loadOrder;
-                      if (aSeq === null) return -1;
-                      if (bSeq === null) return 1;
-                      return aSeq - bSeq;
-                    });
-
                     // % de display: enteros que suman 100 (largest-remainder) a partir
                     // de los valores precisos almacenados (que pueden tener decimales).
                     const distDisplay = redistributePercentages(
@@ -2190,147 +1862,133 @@ const PortfolioBuilder = () => {
                         </h3>
 
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4">
-                          {mergedItems.map((mergedItem) => {
-                            if (mergedItem._type === 'dist') {
-                              const item = mergedItem;
-                              const idx = item._realIdx;
-                              const percentage = distDisplay[idx] ?? 0;
-                              const dynamicAmount = dynamicTotal * (percentage / 100);
+                          {section.distribution.map((item, idx) => {
+                            const percentage = distDisplay[idx];
+                            const dynamicAmount = dynamicTotal * (percentage / 100);
+                            return (
+                              <div
+                                key={item.isin || item.name}
+                                style={{
+                                  background: 'var(--tc-surface)',
+                                  border: '1px solid var(--tc-border)',
+                                  borderRadius: '8px',
+                                  padding: '1rem',
+                                }}
+                              >
+                                <div className="flex items-center justify-between mb-2">
+                                  <div className="flex-1 min-w-0">
+                                    <div className="flex items-center gap-2 flex-wrap mb-0.5">
+                                      <h4 className="font-semibold text-gray-900 dark:text-gray-100">
+                                        {item.name}
+                                      </h4>
+                                      {item.tags?.includes('recomendado') && (
+                                        <span className="tag">Recomendado</span>
+                                      )}
+                                      {(() => {
+                                        const esg = getEsgBadge(item.tags);
+                                        return (
+                                          esg && (
+                                            <span
+                                              className={`px-1.5 py-0.5 rounded text-xs font-medium ${esg.cls}`}
+                                            >
+                                              {esg.label}
+                                            </span>
+                                          )
+                                        );
+                                      })()}
+                                    </div>
+                                    {item.isin && (
+                                      <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                                        {t('portfolioBuilder.sections.capitalDistribution.isin')}{' '}
+                                        {item.isin}
+                                      </p>
+                                    )}
+                                  </div>
+                                  <div className="text-right">
+                                    <p className="text-lg font-bold text-gray-900 dark:text-gray-100">
+                                      {percentage}%
+                                    </p>
+                                    {dynamicAmount > 0 && (
+                                      <p className="text-sm text-gray-600 dark:text-gray-400">
+                                        {formatCurrency(dynamicAmount)}
+                                      </p>
+                                    )}
+                                  </div>
+                                </div>
+                                {renderFundMetrics(item)}
+                                <div className="flex items-center gap-2 flex-wrap">
+                                  {item.link && (
+                                    <a
+                                      href={item.link}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="inline-flex items-center gap-1 text-sm hover:underline"
+                                      style={
+                                        isDark
+                                          ? { color: 'var(--user-color-400)' }
+                                          : { color: 'var(--user-color-600)' }
+                                      }
+                                    >
+                                      {t(
+                                        'portfolioBuilder.sections.capitalDistribution.viewFinect'
+                                      )}
+                                      <ExternalLink className="h-3 w-3" />
+                                    </a>
+                                  )}
+                                  <button
+                                    type="button"
+                                    onClick={() => removeFund(currentCategoryKey, item)}
+                                    className="text-sm text-red-600 dark:text-red-400 hover:underline"
+                                  >
+                                    Eliminar
+                                  </button>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    );
+                  })()}
 
-                              if (item.name) {
-                                return (
-                                  <div
-                                    key={`dist-named-${idx}`}
-                                    style={{
-                                      background: 'var(--tc-surface)',
-                                      border: '1px solid var(--tc-border)',
-                                      borderRadius: '8px',
-                                      padding: '1rem',
-                                    }}
-                                  >
-                                    <div className="flex items-center justify-between mb-2">
-                                      <div className="flex-1 min-w-0">
-                                        <div className="flex items-center gap-2 flex-wrap mb-0.5">
-                                          <h4 className="font-semibold text-gray-900 dark:text-gray-100">
-                                            {item.name}
-                                          </h4>
-                                          {item.tags?.includes('recomendado') && (
-                                            <span className="tag">Recomendado</span>
-                                          )}
-                                          {(() => {
-                                            const esg = getEsgBadge(item.tags);
-                                            return (
-                                              esg && (
-                                                <span
-                                                  className={`px-1.5 py-0.5 rounded text-xs font-medium ${esg.cls}`}
-                                                >
-                                                  {esg.label}
-                                                </span>
-                                              )
-                                            );
-                                          })()}
-                                        </div>
-                                        {item.isin && (
-                                          <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                                            {t(
-                                              'portfolioBuilder.sections.capitalDistribution.isin'
-                                            )}{' '}
-                                            {item.isin}
-                                          </p>
-                                        )}
-                                      </div>
-                                      <div className="text-right">
-                                        <p className="text-lg font-bold text-gray-900 dark:text-gray-100">
-                                          {percentage}%
-                                        </p>
-                                        {dynamicAmount > 0 && (
-                                          <p className="text-sm text-gray-600 dark:text-gray-400">
-                                            {formatCurrency(dynamicAmount)}
-                                          </p>
-                                        )}
-                                      </div>
-                                    </div>
-                                    {renderFundMetrics(item)}
-                                    <div className="flex items-center gap-2 flex-wrap">
-                                      {item.link && (
-                                        <a
-                                          href={item.link}
-                                          target="_blank"
-                                          rel="noopener noreferrer"
-                                          className="inline-flex items-center gap-1 text-sm hover:underline"
-                                          style={
-                                            isDark
-                                              ? { color: 'var(--user-color-400)' }
-                                              : { color: 'var(--user-color-600)' }
-                                          }
-                                        >
-                                          {t(
-                                            'portfolioBuilder.sections.capitalDistribution.viewFinect'
-                                          )}
-                                          <ExternalLink className="h-3 w-3" />
-                                        </a>
-                                      )}
-                                      {section.number === 3 && (
-                                        <button
-                                          type="button"
-                                          onClick={() => removeRvFundFromDistribution(idx)}
-                                          className="text-sm text-red-600 dark:text-red-400 hover:underline"
-                                        >
-                                          Eliminar
-                                        </button>
-                                      )}
-                                    </div>
-                                  </div>
-                                );
-                              } else {
-                                return (
-                                  <div
-                                    key={`dist-empty-${idx}`}
-                                    style={{
-                                      background: 'var(--tc-surface)',
-                                      border: '1px solid var(--tc-border)',
-                                      borderRadius: '8px',
-                                      padding: '1rem',
-                                    }}
-                                  >
-                                    <div className="flex items-center justify-between mb-2">
-                                      <div className="flex-1 min-w-0">
-                                        <h4 className="font-semibold text-gray-900 dark:text-gray-100 text-sm">
-                                          (Sin nombre)
-                                        </h4>
-                                      </div>
-                                      <div className="text-right">
-                                        <p className="font-bold text-gray-900 dark:text-gray-100">
-                                          {percentage}%
-                                        </p>
-                                        {dynamicAmount > 0 && (
-                                          <p
-                                            className="text-xs"
-                                            style={{ color: 'var(--tc-text-3)' }}
-                                          >
-                                            {formatCurrency(dynamicAmount)}
-                                          </p>
-                                        )}
-                                      </div>
-                                    </div>
-                                    <div className="flex items-center gap-2 mt-1">
-                                      <button
-                                        type="button"
-                                        onClick={() => removeRvFundFromDistribution(idx)}
-                                        className="text-xs text-red-600 dark:text-red-400 hover:underline"
-                                      >
-                                        Eliminar
-                                      </button>
-                                    </div>
-                                  </div>
-                                );
-                              }
-                            } else {
-                              const fund = mergedItem;
-                              const idx = fund._realIdx;
+                  {/* Subsección vacía por filtro ESG */}
+                  {isSubsection &&
+                    subsection &&
+                    esgOnly &&
+                    (!subsection.funds || subsection.funds.length === 0) && (
+                      <p className="text-sm text-gray-500 dark:text-gray-400 py-2">
+                        No hay fondos responsables disponibles en esta categoría.
+                      </p>
+                    )}
+
+                  {/* Fondos de subsección (para Renta Fija Corto Plazo y Renta Fija Medio Plazo cuando son cards separadas) */}
+                  {isSubsection &&
+                    subsection &&
+                    subsection.funds &&
+                    subsection.funds.length > 0 &&
+                    (() => {
+                      const categoryName = getCategoryName(section, subsection);
+                      const dynamicTotal = calculateCategoryTotal(categoryName);
+                      const pctPerFund = 100 / subsection.funds.length;
+                      const fundAmount = dynamicTotal * (pctPerFund / 100);
+
+                      return (
+                        <div className="mb-6">
+                          <h3 className="font-semibold text-gray-900 dark:text-gray-100 mb-3">
+                            {t('portfolioBuilder.sections.capitalDistribution.title')}
+                            {dynamicTotal > 0 && (
+                              <span className="ml-2 text-gray-600 dark:text-gray-400 font-normal">
+                                {t('portfolioBuilder.sections.capitalDistribution.total', {
+                                  amount: formatCurrency(dynamicTotal),
+                                })}
+                              </span>
+                            )}
+                          </h3>
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            {subsection.funds.map((fund) => {
                               return (
                                 <div
-                                  key={`extra-${idx}`}
+                                  key={fund.isin || fund.name}
                                   style={{
                                     background: 'var(--tc-surface)',
                                     border: '1px solid var(--tc-border)',
@@ -2365,7 +2023,21 @@ const PortfolioBuilder = () => {
                                           className="text-xs mt-0.5"
                                           style={{ color: 'var(--tc-text-3)' }}
                                         >
-                                          ISIN: {fund.isin}
+                                          {t('portfolioBuilder.sections.capitalDistribution.isin')}{' '}
+                                          {fund.isin}
+                                        </p>
+                                      )}
+                                    </div>
+                                    <div className="text-right ml-3 flex-shrink-0">
+                                      <p className="font-bold text-gray-900 dark:text-gray-100">
+                                        {formatDecimal(pctPerFund, 1)}%
+                                      </p>
+                                      {fundAmount > 0 && (
+                                        <p
+                                          className="text-xs"
+                                          style={{ color: 'var(--tc-text-3)' }}
+                                        >
+                                          {formatCurrency(fundAmount)}
                                         </p>
                                       )}
                                     </div>
@@ -2393,196 +2065,12 @@ const PortfolioBuilder = () => {
                                     {currentCategoryKey && fund.isin && (
                                       <button
                                         type="button"
-                                        onClick={() =>
-                                          removeExtraFund(currentCategoryKey, fund.isin)
-                                        }
+                                        onClick={() => removeFund(currentCategoryKey, fund)}
                                         className="text-xs text-red-600 dark:text-red-400 hover:underline"
                                       >
                                         Eliminar
                                       </button>
                                     )}
-                                  </div>
-                                </div>
-                              );
-                            }
-                          })}
-                        </div>
-                      </div>
-                    );
-                  })()}
-
-                  {/* Subsección vacía por filtro ESG */}
-                  {isSubsection &&
-                    subsection &&
-                    esgOnly &&
-                    (!subsection.funds || subsection.funds.length === 0) && (
-                      <p className="text-sm text-gray-500 dark:text-gray-400 py-2">
-                        No hay fondos responsables disponibles en esta categoría.
-                      </p>
-                    )}
-
-                  {/* Fondos de subsección (para Renta Fija Corto Plazo y Renta Fija Medio Plazo cuando son cards separadas) */}
-                  {isSubsection &&
-                    subsection &&
-                    subsection.funds &&
-                    subsection.funds.length > 0 &&
-                    (() => {
-                      const categoryName = getCategoryName(section, subsection);
-                      const dynamicTotal = calculateCategoryTotal(categoryName);
-                      const namedSubFunds = subsection.funds.filter((f) => f.name);
-                      const percentagePerFund =
-                        namedSubFunds.length > 0 ? (100 / namedSubFunds.length).toFixed(1) : '0';
-                      const fundAmount = calculateFundAmount(section, subsection);
-                      const sortedSubFunds = [...subsection.funds].sort((a, b) => {
-                        const aSeq = a._seq ?? null;
-                        const bSeq = b._seq ?? null;
-                        if (aSeq === null && bSeq === null) return 0;
-                        if (aSeq === null) return -1;
-                        if (bSeq === null) return 1;
-                        return aSeq - bSeq;
-                      });
-
-                      return (
-                        <div className="mb-6">
-                          <h3 className="font-semibold text-gray-900 dark:text-gray-100 mb-3">
-                            {t('portfolioBuilder.sections.capitalDistribution.title')}
-                            {dynamicTotal > 0 && (
-                              <span className="ml-2 text-gray-600 dark:text-gray-400 font-normal">
-                                {t('portfolioBuilder.sections.capitalDistribution.total', {
-                                  amount: formatCurrency(dynamicTotal),
-                                })}
-                              </span>
-                            )}
-                          </h3>
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            {sortedSubFunds.map((fund, idx) => {
-                              const isManual = fund._manual || !fund.name;
-                              return (
-                                <div
-                                  key={fund._seq ?? idx}
-                                  style={{
-                                    background: 'var(--tc-surface)',
-                                    border: '1px solid var(--tc-border)',
-                                    borderRadius: '8px',
-                                    padding: '1rem',
-                                  }}
-                                >
-                                  <div className="flex items-start justify-between mb-2">
-                                    <div className="flex-1 min-w-0">
-                                      <div className="flex items-center gap-2 flex-wrap mb-0.5">
-                                        <h4 className="font-semibold text-gray-900 dark:text-gray-100 text-sm">
-                                          {fund.name || '(Sin nombre)'}
-                                        </h4>
-                                        {fund.tags?.includes('recomendado') && (
-                                          <span className="tag">Recomendado</span>
-                                        )}
-                                        {(() => {
-                                          const esg = getEsgBadge(fund.tags);
-                                          return (
-                                            esg && (
-                                              <span
-                                                className={`px-1.5 py-0.5 rounded text-xs font-medium ${esg.cls}`}
-                                              >
-                                                {esg.label}
-                                              </span>
-                                            )
-                                          );
-                                        })()}
-                                      </div>
-                                      {fund.isin && (
-                                        <p
-                                          className="text-xs mt-0.5"
-                                          style={{ color: 'var(--tc-text-3)' }}
-                                        >
-                                          {t('portfolioBuilder.sections.capitalDistribution.isin')}{' '}
-                                          {fund.isin}
-                                        </p>
-                                      )}
-                                      {!isManual &&
-                                        fund.risk &&
-                                        subsection.name !== 'Renta Fija Corto Plazo' && (
-                                          <span
-                                            className={`inline-block mt-2 px-2 py-1 rounded text-xs font-medium ${
-                                              fund.risk.includes('alto')
-                                                ? 'bg-yellow-100 dark:bg-yellow-900/20 text-yellow-800 dark:text-yellow-200'
-                                                : fund.risk.includes('medio')
-                                                  ? 'bg-blue-100 dark:bg-blue-900/20 text-blue-800 dark:text-blue-200'
-                                                  : 'bg-green-100 dark:bg-green-900/20 text-green-800 dark:text-green-200'
-                                            }`}
-                                          >
-                                            {fund.risk.includes('alto')
-                                              ? t(
-                                                  'portfolioBuilder.calculator.riskProfiles.veryAggressive'
-                                                )
-                                              : fund.risk.includes('medio')
-                                                ? t(
-                                                    'portfolioBuilder.calculator.riskProfiles.moderate'
-                                                  )
-                                                : fund.risk.includes('bajo')
-                                                  ? t(
-                                                      'portfolioBuilder.calculator.riskProfiles.conservative'
-                                                    )
-                                                  : fund.risk}
-                                          </span>
-                                        )}
-                                    </div>
-                                    {!isManual && (
-                                      <div className="text-right ml-3 flex-shrink-0">
-                                        <p className="font-bold text-gray-900 dark:text-gray-100">
-                                          {percentagePerFund}%
-                                        </p>
-                                        {fundAmount && fundAmount > 0 && (
-                                          <p
-                                            className="text-xs"
-                                            style={{ color: 'var(--tc-text-3)' }}
-                                          >
-                                            {formatCurrency(fundAmount)}
-                                          </p>
-                                        )}
-                                      </div>
-                                    )}
-                                  </div>
-                                  {!isManual && renderFundMetrics(fund)}
-                                  <div className="flex items-center gap-3 flex-wrap">
-                                    {fund.link && (
-                                      <a
-                                        href={fund.link}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="inline-flex items-center gap-1 text-xs hover:underline"
-                                        style={{
-                                          color: isDark
-                                            ? 'var(--user-color-400)'
-                                            : 'var(--user-color-600)',
-                                        }}
-                                      >
-                                        {t(
-                                          'portfolioBuilder.sections.capitalDistribution.viewFinect'
-                                        )}
-                                        <ExternalLink className="h-3 w-3" />
-                                      </a>
-                                    )}
-                                    {isManual ? (
-                                      <button
-                                        type="button"
-                                        onClick={() =>
-                                          removeManualFundFromSection(currentCategoryKey, fund._id)
-                                        }
-                                        className="text-xs text-red-600 dark:text-red-400 hover:underline"
-                                      >
-                                        Eliminar
-                                      </button>
-                                    ) : currentCategoryKey && fund.isin ? (
-                                      <button
-                                        type="button"
-                                        onClick={() =>
-                                          removeExtraFund(currentCategoryKey, fund.isin)
-                                        }
-                                        className="text-xs text-red-600 dark:text-red-400 hover:underline"
-                                      >
-                                        Eliminar
-                                      </button>
-                                    ) : null}
                                   </div>
                                 </div>
                               );
@@ -2602,7 +2090,7 @@ const PortfolioBuilder = () => {
                       </p>
                     )}
 
-                  {/* Fondos de la sección (Monetarios, Alternativos — no RV, ya están en el grid de distribución) */}
+                  {/* Fondos de la sección (Monetarios, Alternativos y RV con el filtro de responsables) */}
                   {!isSubsection &&
                     !section.distribution?.length &&
                     section.funds &&
@@ -2610,25 +2098,14 @@ const PortfolioBuilder = () => {
                     (() => {
                       const categoryName = getCategoryName(section);
                       const dynamicTotal = calculateCategoryTotal(categoryName);
-                      const namedFunds = section.funds.filter((f) => f.name);
-                      const pctPerFund = namedFunds.length > 0 ? 100 / namedFunds.length : 0;
-                      const sortedFunds = [...section.funds].sort((a, b) => {
-                        const aSeq = a._seq ?? null;
-                        const bSeq = b._seq ?? null;
-                        if (aSeq === null && bSeq === null) return 0;
-                        if (aSeq === null) return -1;
-                        if (bSeq === null) return 1;
-                        return aSeq - bSeq;
-                      });
+                      const pctPerFund = 100 / section.funds.length;
                       return (
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mt-4">
-                          {sortedFunds.map((fund, idx) => {
-                            const isManual = fund._manual || !fund.name;
-                            const fundAmount =
-                              pctPerFund > 0 && !isManual ? dynamicTotal * (pctPerFund / 100) : 0;
+                          {section.funds.map((fund) => {
+                            const fundAmount = dynamicTotal * (pctPerFund / 100);
                             return (
                               <div
-                                key={fund._seq ?? idx}
+                                key={fund.isin || fund.name}
                                 style={{
                                   background: 'var(--tc-surface)',
                                   border: '1px solid var(--tc-border)',
@@ -2640,7 +2117,7 @@ const PortfolioBuilder = () => {
                                   <div className="flex-1 min-w-0">
                                     <div className="flex items-center gap-2 flex-wrap mb-0.5">
                                       <h4 className="font-semibold text-gray-900 dark:text-gray-100 text-sm">
-                                        {fund.name || '(Sin nombre)'}
+                                        {fund.name}
                                       </h4>
                                       {fund.tags?.includes('recomendado') && (
                                         <span className="tag">Recomendado</span>
@@ -2667,7 +2144,7 @@ const PortfolioBuilder = () => {
                                       </p>
                                     )}
                                   </div>
-                                  {!isManual && pctPerFund > 0 && (
+                                  {pctPerFund > 0 && (
                                     <div className="text-right ml-3 flex-shrink-0">
                                       <p className="font-bold text-gray-900 dark:text-gray-100">
                                         {formatDecimal(pctPerFund, 1)}%
@@ -2683,7 +2160,7 @@ const PortfolioBuilder = () => {
                                     </div>
                                   )}
                                 </div>
-                                {!isManual && renderFundMetrics(fund)}
+                                {renderFundMetrics(fund)}
                                 <div className="flex items-center gap-3 flex-wrap">
                                   {fund.link && (
                                     <a
@@ -2703,25 +2180,15 @@ const PortfolioBuilder = () => {
                                       <ExternalLink className="h-3 w-3" />
                                     </a>
                                   )}
-                                  {isManual ? (
+                                  {currentCategoryKey && fund.isin && (
                                     <button
                                       type="button"
-                                      onClick={() =>
-                                        removeManualFundFromSection(currentCategoryKey, fund._id)
-                                      }
+                                      onClick={() => removeFund(currentCategoryKey, fund)}
                                       className="text-xs text-red-600 dark:text-red-400 hover:underline"
                                     >
                                       Eliminar
                                     </button>
-                                  ) : currentCategoryKey && fund.isin ? (
-                                    <button
-                                      type="button"
-                                      onClick={() => removeExtraFund(currentCategoryKey, fund.isin)}
-                                      className="text-xs text-red-600 dark:text-red-400 hover:underline"
-                                    >
-                                      Eliminar
-                                    </button>
-                                  ) : null}
+                                  )}
                                 </div>
                               </div>
                             );
@@ -2730,58 +2197,41 @@ const PortfolioBuilder = () => {
                       );
                     })()}
 
-                  {/* Botones de acción — siempre al final */}
-                  <div className="flex gap-2 mt-3 mb-4">
-                    {section.number === 3 ? (
+                  {/* Añadir fondos: elegir uno del catálogo o el siguiente con mejor 12M */}
+                  {availableToAdd.length > 0 && (
+                    <div className="flex flex-col sm:flex-row gap-2 mt-3 mb-4">
+                      <select
+                        className="input-field sm:max-w-md"
+                        aria-label="Añadir fondo"
+                        value=""
+                        disabled={isAdding}
+                        onChange={(e) => addFund(currentCategoryKey, e.target.value)}
+                      >
+                        <option value="">Añadir fondo…</option>
+                        {availableToAdd.map((f) => (
+                          <option key={f.isin} value={f.isin.trim()}>
+                            {f.name}
+                            {hasMetric(f.return12M) ? ` (12M ${formatMetric(f.return12M)})` : ''}
+                          </option>
+                        ))}
+                      </select>
                       <button
                         type="button"
-                        onClick={addRvFundToDistribution}
-                        className="flex flex-1 sm:flex-none items-center justify-center gap-1.5 px-3 py-2.5 text-sm rounded-lg border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300"
+                        onClick={() => addFund(currentCategoryKey)}
+                        disabled={isAdding}
+                        className="btn-primary flex justify-center items-center text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                        title="Añadir el fondo con mejor rentabilidad a 12 meses de los que quedan"
                       >
                         <Plus className="h-4 w-4 flex-shrink-0" />
-                        Añadir fondo
+                        {isAdding ? 'Añadiendo…' : 'Añadir más (siguiente de la lista)'}
                       </button>
-                    ) : currentCategoryKey ? (
-                      <button
-                        type="button"
-                        onClick={() => addManualFundToSection(currentCategoryKey)}
-                        className="flex flex-1 sm:flex-none items-center justify-center gap-1.5 px-3 py-2.5 text-sm rounded-lg border border-gray-300 dark:border-gray-600 hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-700 dark:text-gray-300"
-                      >
-                        <Plus className="h-4 w-4 flex-shrink-0" />
-                        Añadir fondo
-                      </button>
-                    ) : null}
-                    {portfolioData?.fundsList &&
-                      currentCategoryKey &&
-                      (() => {
-                        const availableToAdd = portfolioData.fundsList.filter(
-                          (f) => f.category === currentCategoryKey && f.showInSection !== true
-                        );
-                        if (availableToAdd.length === 0) return null;
-                        const isAdding = addingExtra === currentCategoryKey;
-                        return (
-                          <button
-                            type="button"
-                            onClick={() => addExtraFund(currentCategoryKey)}
-                            disabled={isAdding}
-                            className="btn-primary flex flex-1 sm:flex-none justify-center items-center text-sm disabled:opacity-50 disabled:cursor-not-allowed"
-                            title="Añadir el siguiente fondo de la lista"
-                          >
-                            <Plus className="h-4 w-4 flex-shrink-0" />
-                            {isAdding ? (
-                              'Añadiendo…'
-                            ) : (
-                              <>
-                                <span className="sm:hidden">Siguiente</span>
-                                <span className="hidden sm:inline">
-                                  Añadir más (siguiente de la lista)
-                                </span>
-                              </>
-                            )}
-                          </button>
-                        );
-                      })()}
-                  </div>
+                    </div>
+                  )}
+                  {actionError?.key === currentCategoryKey && (
+                    <p role="alert" className="text-sm text-red-600 dark:text-red-400 mb-4">
+                      {actionError.text}
+                    </p>
+                  )}
 
                   {(isSubsection ? subsection?.videos : section.videos) &&
                     (isSubsection ? subsection.videos.length > 0 : section.videos.length > 0) && (
