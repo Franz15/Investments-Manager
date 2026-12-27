@@ -22,6 +22,7 @@ import LoadingSpinner from '../components/LoadingSpinner';
 import ConfirmDeleteModal from '../components/ConfirmDeleteModal';
 import RecurringTransactionsModal from '../components/RecurringTransactionsModal';
 import { useTranslation } from '../contexts/TranslationContext';
+import { numberFormat } from '../utils/format';
 
 const Transactions = () => {
   const { t } = useTranslation();
@@ -429,10 +430,9 @@ const Transactions = () => {
     <div className="space-y-6">
       <div className="flex justify-between items-center">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100">
+          <h1 className="text-2xl font-semibold text-gray-900 dark:text-gray-100">
             {t('transactions.title')}
           </h1>
-          <p className="text-gray-600 dark:text-gray-400 mt-1">{t('transactions.subtitle')}</p>
         </div>
         <div className="flex gap-2">
           <button
@@ -522,10 +522,10 @@ const Transactions = () => {
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <div className="card">
           <div className="text-sm text-gray-600 dark:text-gray-400">
-            {t('transactions.totalIncome') || 'Total Ingresos'}
+            {t('transactions.totalIncome') || 'Total ingresos'}
           </div>
           <div className="text-2xl font-bold text-green-600 mt-1">
-            {new Intl.NumberFormat('es-ES', {
+            {numberFormat({
               style: 'currency',
               currency: 'EUR',
             }).format(statistics.totalIncome)}
@@ -533,10 +533,10 @@ const Transactions = () => {
         </div>
         <div className="card">
           <div className="text-sm text-gray-600 dark:text-gray-400">
-            {t('transactions.totalExpense') || 'Total Gastos'}
+            {t('transactions.totalExpense') || 'Total gastos'}
           </div>
           <div className="text-2xl font-bold text-red-600 mt-1">
-            {new Intl.NumberFormat('es-ES', {
+            {numberFormat({
               style: 'currency',
               currency: 'EUR',
             }).format(statistics.totalExpense)}
@@ -551,7 +551,7 @@ const Transactions = () => {
               statistics.net >= 0 ? 'text-green-600' : 'text-red-600'
             }`}
           >
-            {new Intl.NumberFormat('es-ES', {
+            {numberFormat({
               style: 'currency',
               currency: 'EUR',
             }).format(statistics.net)}
@@ -559,7 +559,7 @@ const Transactions = () => {
         </div>
         <div className="card">
           <div className="text-sm text-gray-600 dark:text-gray-400">
-            {t('transactions.count') || 'Total Transacciones'}
+            {t('transactions.count') || 'Total transacciones'}
           </div>
           <div className="text-2xl font-bold text-gray-900 dark:text-gray-100 mt-1">
             {statistics.count}
@@ -695,7 +695,7 @@ const Transactions = () => {
 
             <div>
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                {t('transactions.startDate') || 'Fecha Inicio'}
+                {t('transactions.startDate') || 'Fecha inicio'}
               </label>
               <input
                 type="date"
@@ -707,7 +707,7 @@ const Transactions = () => {
 
             <div>
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                {t('transactions.endDate') || 'Fecha Fin'}
+                {t('transactions.endDate') || 'Fecha fin'}
               </label>
               <input
                 type="date"
@@ -776,7 +776,7 @@ const Transactions = () => {
                       <td className="py-3 px-4 font-medium">{item.category}</td>
                       <td className="py-3 px-4 text-right text-green-600">
                         {item.income > 0
-                          ? new Intl.NumberFormat('es-ES', {
+                          ? numberFormat({
                               style: 'currency',
                               currency: 'EUR',
                             }).format(item.income)
@@ -784,7 +784,7 @@ const Transactions = () => {
                       </td>
                       <td className="py-3 px-4 text-right text-red-600">
                         {item.expense > 0
-                          ? new Intl.NumberFormat('es-ES', {
+                          ? numberFormat({
                               style: 'currency',
                               currency: 'EUR',
                             }).format(item.expense)
@@ -795,7 +795,7 @@ const Transactions = () => {
                           item.net >= 0 ? 'text-green-600' : 'text-red-600'
                         }`}
                       >
-                        {new Intl.NumberFormat('es-ES', {
+                        {numberFormat({
                           style: 'currency',
                           currency: 'EUR',
                         }).format(item.net)}
@@ -859,7 +859,7 @@ const Transactions = () => {
                           <div className="text-xs text-gray-500 dark:text-gray-400">
                             {transaction.subAccount?.name ||
                               t('transactions.mainAccount') ||
-                              'Cuenta Principal'}
+                              'Cuenta principal'}
                           </div>
                         </div>
                       ) : transaction.subAccount?.account?.name ? (
@@ -883,7 +883,7 @@ const Transactions = () => {
                     </td>
                     <td className="py-3 px-4">
                       <span
-                        className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${
+                        className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${
                           transaction.type === 'income'
                             ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200'
                             : transaction.type === 'expense'
@@ -906,7 +906,7 @@ const Transactions = () => {
                     <td className="py-3 px-4">
                       {categoryData && categoryData.color ? (
                         <span
-                          className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium"
+                          className="inline-flex items-center px-2 py-1 rounded text-xs font-medium"
                           style={{
                             backgroundColor: `${categoryData.color}20`,
                             color: categoryData.color,
@@ -935,7 +935,7 @@ const Transactions = () => {
                         : transaction.type === 'expense'
                           ? '-'
                           : '↔'}
-                      {new Intl.NumberFormat('es-ES', {
+                      {numberFormat({
                         style: 'currency',
                         currency: transaction.currency,
                       }).format(transaction.amount)}
@@ -943,6 +943,7 @@ const Transactions = () => {
                     <td className="py-3 px-4">
                       <div className="flex items-center justify-center gap-2">
                         <button
+                          aria-label={t('common.edit')}
                           onClick={() => handleEdit(transaction)}
                           className="p-1 text-gray-600 dark:text-gray-400 transition-colors"
                           onMouseEnter={(e) =>
@@ -953,6 +954,7 @@ const Transactions = () => {
                           <Edit className="h-4 w-4" />
                         </button>
                         <button
+                          aria-label={t('common.delete')}
                           onClick={() => setDeletingTransaction(transaction)}
                           className="p-1 text-gray-600 dark:text-gray-400 hover:text-red-600"
                         >
@@ -979,7 +981,7 @@ const Transactions = () => {
       {/* Modal de formulario */}
       {showModal &&
         createPortal(
-          <div className="fixed inset-0 bg-black bg-opacity-50 dark:bg-opacity-70 flex items-center justify-center z-50 p-4">
+          <div className="modal-overlay p-4">
             <div className="modal-content max-w-md w-full max-h-[90vh] overflow-y-auto">
               <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100 mb-4">
                 {editingTransaction
@@ -1069,7 +1071,7 @@ const Transactions = () => {
                     {formData.useAccount ? (
                       <div>
                         <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                          {t('transactions.toAccount') || 'Cuenta Destino'}
+                          {t('transactions.toAccount') || 'Cuenta destino'}
                         </label>
                         <select
                           className="input-field"
@@ -1097,7 +1099,7 @@ const Transactions = () => {
                     ) : (
                       <div>
                         <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                          {t('transactions.toSubAccount') || 'Subcuenta Destino'}
+                          {t('transactions.toSubAccount') || 'Subcuenta destino'}
                         </label>
                         <select
                           className="input-field"
@@ -1332,6 +1334,7 @@ const Transactions = () => {
                   </button>
                   <button
                     type="button"
+                    data-modal-close
                     onClick={() => {
                       setShowModal(false);
                       resetForm();

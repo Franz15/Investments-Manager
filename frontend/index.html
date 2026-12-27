@@ -3,11 +3,15 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
-    <meta
-      name="viewport"
-      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>TC Manager</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;500;600;700&amp;display=swap"
     />
-    <title>Investments Manager - Dashboard</title>
 
     <!-- PWA / iOS -->
     <meta name="theme-color" content="#0a0a0c" />
@@ -51,8 +55,6 @@
           }
           var W = { r: 255, g: 255, b: 255 },
             B = { r: 0, g: 0, b: 0 };
-          var N = { r: 80, g: 80, b: 80 },
-            D = { r: 10, g: 10, b: 12 };
           var c600 = mix(rgb, B, 0.1);
           var el = document.documentElement;
           el.style.setProperty('--user-color', '#' + hex);
@@ -66,26 +68,7 @@
           el.style.setProperty('--user-color-700', toHex(mix(rgb, B, 0.2)));
           el.style.setProperty('--user-color-800', toHex(mix(rgb, B, 0.35)));
           el.style.setProperty('--user-color-900', toHex(mix(rgb, B, 0.5)));
-          el.style.setProperty('--user-color-surface', toHex(mix(rgb, W, 0.975)));
-          el.style.setProperty('--user-color-bg', toHex(mix(rgb, W, 0.94)));
-          el.style.setProperty('--user-color-surface-2', toHex(mix(rgb, W, 0.9)));
-          el.style.setProperty('--user-color-surface-3', toHex(mix(rgb, W, 0.8)));
-          el.style.setProperty('--user-color-sidebar', toHex(mix(rgb, W, 0.86)));
-          // mixWithNeutral(rgb, amount) uses amount as fraction of COLOR
-          // → mix(rgb, N, 1-amount)
-          el.style.setProperty('--user-color-text-muted', toHex(mix(rgb, N, 0.75)));
-          el.style.setProperty('--user-color-text-subtle', toHex(mix(rgb, N, 0.85)));
-          // mixWithDark(rgb, amount) uses amount as fraction of COLOR
-          // → mix(rgb, D, 1-amount)
-          el.style.setProperty('--user-color-dark-bg', toHex(mix(rgb, D, 0.95)));
-          el.style.setProperty('--user-color-dark-surface', toHex(mix(rgb, D, 0.92)));
-          el.style.setProperty('--user-color-dark-surface-2', toHex(mix(rgb, D, 0.89)));
-          el.style.setProperty('--user-color-dark-surface-3', toHex(mix(rgb, D, 0.85)));
-          el.style.setProperty('--user-color-dark-sidebar', toHex(mix(rgb, D, 0.94)));
-          el.style.setProperty(
-            '--user-color-600-rgb',
-            c600.r + ', ' + c600.g + ', ' + c600.b
-          );
+          el.style.setProperty('--user-color-600-rgb', c600.r + ', ' + c600.g + ', ' + c600.b);
         } catch (e) {}
       })();
     </script>
@@ -95,6 +78,3 @@
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>
-
-
-

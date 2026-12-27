@@ -1,19 +1,6 @@
 import React, { useEffect, useState, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import {
-  CreditCard,
-  Activity,
-  CalendarDays,
-  Layers,
-  Landmark,
-  BarChart3,
-  CalendarRange,
-  Percent,
-  Scale,
-  TrendingUp,
-  TrendingDown,
-  Clock,
-} from 'lucide-react';
+import { TrendingUp, TrendingDown, Clock } from 'lucide-react';
 import {
   LineChart,
   Line,
@@ -38,7 +25,7 @@ import ToggleChip from '../components/ToggleChip';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from '../contexts/TranslationContext';
 import { useTheme } from '../contexts/ThemeContext';
-import { formatPrice } from '../utils/format';
+import { formatPrice, numberFormat, formatDecimal } from '../utils/format';
 
 // Esta función se moverá dentro del componente para usar traducciones
 
@@ -67,7 +54,7 @@ const ChartTooltip = ({ active, payload, label, labelLabel = 'Fecha', valueForma
   return (
     <div className={`${bg} border rounded-xl shadow-xl px-4 py-3 min-w-[140px]`}>
       {label && (
-        <p className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-2 uppercase tracking-wide">
+        <p className="text-[13px] font-medium text-gray-500 dark:text-gray-400 mb-2">
           {labelLabel}: {label}
         </p>
       )}
@@ -136,16 +123,6 @@ const Dashboard = () => {
     }
     if (fixedIncomeSubtype === 'medium') {
       return t('investments.assetClassLabels.fixedIncomeSubtypeMedium');
-    }
-    return '';
-  };
-
-  const getFixedIncomeSubtypeTone = (fixedIncomeSubtype) => {
-    if (fixedIncomeSubtype === 'short') {
-      return 'bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-200';
-    }
-    if (fixedIncomeSubtype === 'medium') {
-      return 'bg-blue-200 text-blue-900 dark:bg-blue-800 dark:text-blue-100';
     }
     return '';
   };
@@ -430,9 +407,6 @@ const Dashboard = () => {
       setStats(statsRes.data);
       // Asegurar que los datos estén ordenados por fecha
       const sortedBalanceData = balanceRes.data.sort((a, b) => new Date(a.date) - new Date(b.date));
-      // Verificar valores únicos
-      const uniqueBalances = [...new Set(sortedBalanceData.map((item) => item.balance))];
-
       setBalanceChart(sortedBalanceData);
       setInvestmentsEvolution(evolutionRes.data);
       setDistributionByAssetClass(assetClassRes.data);
@@ -526,16 +500,57 @@ const Dashboard = () => {
     }
   };
 
+  const fmtShort = (value) =>
+    numberFormat({
+      style: 'currency',
+      currency: 'EUR',
+      notation: 'compact',
+      maximumFractionDigits: 1,
+    }).format(value || 0);
+
+  const fmtEuros = (value) =>
+    numberFormat({ style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(
+      value || 0
+    );
+
+  const sp500 = performance?.sp500Comparison;
+  const returns =
+    performance && performance.annualizedReturn !== null
+      ? [
+          ...['daily', 'monthly', 'quarterly', 'annual'].map((key) => ({
+            key,
+            percent: performance[`${key}ReturnPercent`] || 0,
+            detail: fmtEuros(performance[`${key}Return`]),
+          })),
+          {
+            key: 'accumulated',
+            percent: accumulatedReturnPercent,
+            detail: fmtEuros(accumulatedReturn),
+          },
+          {
+            key: 'annualized',
+            percent: performance.annualizedReturn,
+            detail: `${formatDecimal(performance.years, 1)} ${t('dashboard.returns.years')}`,
+          },
+          ...(sp500?.outperformance != null
+            ? [
+                {
+                  key: 'sp500',
+                  percent: sp500.outperformance,
+                  detail: `S&P: ${formatDecimal(sp500.historicalAnnualReturn, 2)}%`,
+                },
+              ]
+            : []),
+        ]
+      : [];
+
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <div className="mb-2 flex flex-col gap-3 sm:flex-row sm:justify-between sm:items-start">
         <div>
-          <h1 className="text-3xl font-semibold text-gray-900 dark:text-gray-100 mb-2 tracking-tight">
+          <h1 className="text-2xl font-semibold text-gray-900 dark:text-gray-100 mb-2 tracking-tight">
             {t('dashboard.title')}
           </h1>
-          <p className="text-gray-600 dark:text-gray-400 tracking-tight">
-            {t('dashboard.subtitle')}
-          </p>
         </div>
         <div className="flex items-center gap-3">
           <ToggleChip
@@ -546,22 +561,26 @@ const Dashboard = () => {
         </div>
       </div>
 
-      {/* Primera fila: Resumen financiero */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-6 auto-rows-fr">
+      {/* Resumen: patrimonio, rentabilidad por plazo y deuda */}
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-[1.1fr_1.4fr_0.8fr] gap-4">
         <div
-          className="stat-card row-span-2 col-span-1 md:col-span-2 lg:col-span-2 xl:col-span-2 flex flex-col cursor-pointer hover:shadow-lg transition-shadow"
+          role="button"
+          tabIndex={0}
+          className="stat-card flex flex-col cursor-pointer"
           onClick={() => setShowBalanceTooltip(true)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              setShowBalanceTooltip(true);
+            }
+          }}
         >
-          <div
-            className="mb-4"
-            style={{ borderLeft: '3px solid var(--user-color-500)', paddingLeft: '0.75rem' }}
-          >
-            <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-widest text-gray-400 dark:text-gray-500 mb-3">
-              <CreditCard className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} />
+          <div className="mb-5">
+            <p className="text-sm text-gray-600 dark:text-gray-400 mb-1">
               {t('dashboard.totalBalance')}
             </p>
-            <p className="text-3xl sm:text-4xl font-bold tabular-nums leading-none text-gray-900 dark:text-gray-100">
-              {new Intl.NumberFormat('es-ES', {
+            <p className="text-4xl font-semibold tabular-nums leading-tight text-gray-900 dark:text-gray-100">
+              {numberFormat({
                 style: 'currency',
                 currency: 'EUR',
                 maximumFractionDigits: 0,
@@ -572,7 +591,7 @@ const Dashboard = () => {
               contributedCapital !== null && (
                 <p className="text-xs text-gray-400 dark:text-gray-500 mt-2 tabular-nums">
                   {t('dashboard.contributedCapital')}:{' '}
-                  {new Intl.NumberFormat('es-ES', {
+                  {numberFormat({
                     style: 'currency',
                     currency: 'EUR',
                     notation: 'compact',
@@ -589,16 +608,16 @@ const Dashboard = () => {
               totalAssets > 0 ? ((stats.totalCashSavings || 0) / totalAssets) * 100 : 0;
             const investmentPercent =
               totalAssets > 0 ? ((stats.totalInvestments || 0) / totalAssets) * 100 : 0;
-            const cashColor = ASSET_CLASS_COLORS['Efectivo'] || '#f59e0b';
+            const cashColor = 'var(--tc-border-strong)';
 
             return (
               <div className="space-y-4 flex-1 flex flex-col justify-between">
                 <div className="space-y-3">
-                  <div className="w-full h-3 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
+                  <div className="w-full h-2 bg-gray-200 dark:bg-gray-700 rounded-sm overflow-hidden">
                     <div className="h-full flex">
                       {investmentPercent > 0 && (
                         <div
-                          className="bg-green-500 dark:bg-green-600 transition-all duration-300"
+                          className="bg-user-accent transition-all duration-300"
                           style={{ width: `${investmentPercent}%` }}
                         />
                       )}
@@ -615,9 +634,9 @@ const Dashboard = () => {
                   </div>
                   <div className="flex items-center justify-between text-sm">
                     <div className="flex items-center gap-2">
-                      <div className="w-2.5 h-2.5 rounded-full bg-green-500 dark:bg-green-600"></div>
+                      <div className="w-2.5 h-2.5 rounded-full bg-user-accent"></div>
                       <span className="text-gray-600 dark:text-gray-400 font-medium">
-                        {t('dashboard.invested')}: {investmentPercent.toFixed(1)}%
+                        {t('dashboard.invested')}: {formatDecimal(investmentPercent, 1)}%
                       </span>
                     </div>
                     <div className="flex items-center gap-2">
@@ -626,7 +645,7 @@ const Dashboard = () => {
                         style={{ backgroundColor: cashColor }}
                       ></div>
                       <span className="text-gray-600 dark:text-gray-400 font-medium">
-                        {t('dashboard.cash')}: {cashPercent.toFixed(1)}%
+                        {t('dashboard.cash')}: {formatDecimal(cashPercent, 1)}%
                       </span>
                     </div>
                   </div>
@@ -637,7 +656,7 @@ const Dashboard = () => {
                       {t('dashboard.investedCapital')}
                     </span>
                     <span className="text-sm font-semibold text-gray-900 dark:text-gray-100">
-                      {new Intl.NumberFormat('es-ES', {
+                      {numberFormat({
                         style: 'currency',
                         currency: 'EUR',
                         notation: 'compact',
@@ -650,7 +669,7 @@ const Dashboard = () => {
                       {t('dashboard.cash')}
                     </span>
                     <span className="text-sm font-semibold text-gray-900 dark:text-gray-100">
-                      {new Intl.NumberFormat('es-ES', {
+                      {numberFormat({
                         style: 'currency',
                         currency: 'EUR',
                         notation: 'compact',
@@ -664,249 +683,71 @@ const Dashboard = () => {
           })()}
         </div>
 
-        {/* Primera fila: Cambio Diario, Rendimiento Mensual, Rendimiento Acumulado, Deuda */}
-        {performance && performance.annualizedReturn !== null && (
-          <>
-            <div
-              className="stat-card"
-              style={{
-                borderLeft: `3px solid ${(performance.dailyReturnPercent || 0) >= 0 ? '#16a34a' : '#dc2626'}`,
-              }}
-            >
-              <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-widest text-gray-400 dark:text-gray-500 mb-3">
-                <Activity className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} />
-                {t('dashboard.dailyChange')}
-              </p>
-              <p
-                className={`text-2xl sm:text-3xl font-bold tabular-nums leading-none ${(performance.dailyReturnPercent || 0) >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}
-              >
-                {(performance.dailyReturnPercent || 0) >= 0 ? '+' : ''}
-                {(performance.dailyReturnPercent || 0).toFixed(2)}%
-              </p>
-              <p className="text-xs text-gray-400 dark:text-gray-500 mt-2 tabular-nums">
-                {new Intl.NumberFormat('es-ES', {
-                  style: 'currency',
-                  currency: 'EUR',
-                  notation: 'compact',
-                  maximumFractionDigits: 1,
-                }).format(performance.dailyReturn || 0)}
-              </p>
-            </div>
-
-            <div
-              className="stat-card"
-              style={{
-                borderLeft: `3px solid ${(performance.monthlyReturnPercent || 0) >= 0 ? '#16a34a' : '#dc2626'}`,
-              }}
-            >
-              <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-widest text-gray-400 dark:text-gray-500 mb-3">
-                <CalendarDays className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} />
-                {t('dashboard.monthlyReturn')}
-              </p>
-              <p
-                className={`text-2xl sm:text-3xl font-bold tabular-nums leading-none ${(performance.monthlyReturnPercent || 0) >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}
-              >
-                {(performance.monthlyReturnPercent || 0) >= 0 ? '+' : ''}
-                {(performance.monthlyReturnPercent || 0).toFixed(2)}%
-              </p>
-              <p className="text-xs text-gray-400 dark:text-gray-500 mt-2 tabular-nums">
-                {new Intl.NumberFormat('es-ES', {
-                  style: 'currency',
-                  currency: 'EUR',
-                  notation: 'compact',
-                  maximumFractionDigits: 1,
-                }).format(performance.monthlyReturn || 0)}
-              </p>
-            </div>
-
-            <div
-              className="stat-card"
-              style={{
-                borderLeft: `3px solid ${accumulatedReturnPercent >= 0 ? '#16a34a' : '#dc2626'}`,
-              }}
-            >
-              <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-widest text-gray-400 dark:text-gray-500 mb-3">
-                <Layers className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} />
-                {t('dashboard.accumulatedReturn')}
-              </p>
-              <p
-                className={`text-2xl sm:text-3xl font-bold tabular-nums leading-none ${accumulatedReturnPercent >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}
-              >
-                {accumulatedReturnPercent >= 0 ? '+' : ''}
-                {accumulatedReturnPercent.toFixed(2)}%
-              </p>
-              <p className="text-xs text-gray-400 dark:text-gray-500 mt-2 tabular-nums">
-                {new Intl.NumberFormat('es-ES', {
-                  style: 'currency',
-                  currency: 'EUR',
-                  notation: 'compact',
-                  maximumFractionDigits: 1,
-                }).format(accumulatedReturn ?? 0)}
-              </p>
-            </div>
-          </>
-        )}
-
-        <div className="stat-card" style={{ borderLeft: '3px solid #dc2626' }}>
-          <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-widest text-gray-400 dark:text-gray-500 mb-3">
-            <Landmark className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} />
-            {t('dashboard.debt')}
-          </p>
-          <p className="text-2xl sm:text-3xl font-bold tabular-nums leading-none text-red-600 dark:text-red-400">
-            {new Intl.NumberFormat('es-ES', {
-              style: 'currency',
-              currency: 'EUR',
-              notation: 'compact',
-              maximumFractionDigits: 1,
-            }).format(stats.totalDebts || 0)}
-          </p>
-          {(stats.totalGoodDebts > 0 || stats.totalBadDebts > 0) && (
-            <div className="mt-2 space-y-0.5">
-              {stats.totalBadDebts > 0 && (
-                <p className="text-xs text-red-500 dark:text-red-400">
-                  {t('debts.badDebt')}{' '}
-                  {new Intl.NumberFormat('es-ES', {
-                    style: 'currency',
-                    currency: 'EUR',
-                    notation: 'compact',
-                    maximumFractionDigits: 1,
-                  }).format(stats.totalBadDebts)}
-                </p>
-              )}
-              {stats.totalGoodDebts > 0 && (
-                <p className="text-xs text-emerald-600 dark:text-emerald-400">
-                  {t('debts.goodDebt')}{' '}
-                  {new Intl.NumberFormat('es-ES', {
-                    style: 'currency',
-                    currency: 'EUR',
-                    notation: 'compact',
-                    maximumFractionDigits: 1,
-                  }).format(stats.totalGoodDebts)}
-                </p>
-              )}
-            </div>
-          )}
-          <p className="text-xs text-gray-400 dark:text-gray-500 mt-2 tabular-nums">
-            {new Intl.NumberFormat('es-ES', {
-              style: 'currency',
-              currency: 'EUR',
-              notation: 'compact',
-              maximumFractionDigits: 1,
-            }).format(stats.totalMonthlyDebtPayments || 0)}
-            {t('dashboard.monthly')}
-          </p>
-        </div>
-
-        {/* Segunda fila: Rendimiento Trimestral, Rendimiento Anual, Rendimiento Anualizado, vs SP500 */}
-        {performance && performance.annualizedReturn !== null && (
-          <>
-            <div
-              className="stat-card"
-              style={{
-                borderLeft: `3px solid ${(performance.quarterlyReturnPercent || 0) >= 0 ? '#16a34a' : '#dc2626'}`,
-              }}
-            >
-              <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-widest text-gray-400 dark:text-gray-500 mb-3">
-                <BarChart3 className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} />
-                {t('dashboard.quarterlyReturn')}
-              </p>
-              <p
-                className={`text-2xl sm:text-3xl font-bold tabular-nums leading-none ${(performance.quarterlyReturnPercent || 0) >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}
-              >
-                {(performance.quarterlyReturnPercent || 0) >= 0 ? '+' : ''}
-                {(performance.quarterlyReturnPercent || 0).toFixed(2)}%
-              </p>
-              <p className="text-xs text-gray-400 dark:text-gray-500 mt-2 tabular-nums">
-                {new Intl.NumberFormat('es-ES', {
-                  style: 'currency',
-                  currency: 'EUR',
-                  notation: 'compact',
-                  maximumFractionDigits: 1,
-                }).format(performance.quarterlyReturn || 0)}
-              </p>
-            </div>
-
-            <div
-              className="stat-card"
-              style={{
-                borderLeft: `3px solid ${(performance.annualReturnPercent || 0) >= 0 ? '#16a34a' : '#dc2626'}`,
-              }}
-            >
-              <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-widest text-gray-400 dark:text-gray-500 mb-3">
-                <CalendarRange className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} />
-                {t('dashboard.annualReturn')}
-              </p>
-              <p
-                className={`text-2xl sm:text-3xl font-bold tabular-nums leading-none ${(performance.annualReturnPercent || 0) >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}
-              >
-                {(performance.annualReturnPercent || 0) >= 0 ? '+' : ''}
-                {(performance.annualReturnPercent || 0).toFixed(2)}%
-              </p>
-              <p className="text-xs text-gray-400 dark:text-gray-500 mt-2 tabular-nums">
-                {new Intl.NumberFormat('es-ES', {
-                  style: 'currency',
-                  currency: 'EUR',
-                  notation: 'compact',
-                  maximumFractionDigits: 1,
-                }).format(performance.annualReturn || 0)}
-              </p>
-            </div>
-
-            <div
-              className="stat-card"
-              style={{
-                borderLeft: `3px solid ${performance.annualizedReturn >= 0 ? '#16a34a' : '#dc2626'}`,
-              }}
-            >
-              <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-widest text-gray-400 dark:text-gray-500 mb-3">
-                <Percent className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} />
-                {t('dashboard.annualizedReturn')}
-              </p>
-              <p
-                className={`text-2xl sm:text-3xl font-bold tabular-nums leading-none ${performance.annualizedReturn >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}
-              >
-                {performance.annualizedReturn >= 0 ? '+' : ''}
-                {performance.annualizedReturn.toFixed(2)}%
-              </p>
-              <p className="text-xs text-gray-400 dark:text-gray-500 mt-2 tabular-nums">
-                Período: {performance.years.toFixed(1)} años
-              </p>
-            </div>
-
-            {performance.sp500Comparison && (
-              <div
-                className="stat-card"
-                style={{
-                  borderLeft: `3px solid ${performance.sp500Comparison.outperformance !== null && performance.sp500Comparison.outperformance >= 0 ? '#16a34a' : '#dc2626'}`,
-                }}
-              >
-                <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-widest text-gray-400 dark:text-gray-500 mb-3">
-                  <Scale className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} />
-                  {t('dashboard.vsSP500')}
-                </p>
-                {performance.sp500Comparison.outperformance !== null ? (
-                  <>
-                    <p
-                      className={`text-2xl sm:text-3xl font-bold tabular-nums leading-none ${performance.sp500Comparison.outperformance >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}
+        {returns.length > 0 && (
+          <div className="stat-card">
+            <h2 className="text-sm font-normal text-gray-600 dark:text-gray-400 mb-2">
+              {t('dashboard.returns.title')}
+            </h2>
+            <table className="w-full text-sm tabular-nums">
+              <tbody className="divide-y divide-gray-200 dark:divide-gray-700">
+                {returns.map(({ key, percent, detail }) => (
+                  <tr key={key}>
+                    <th
+                      scope="row"
+                      className="py-2 pr-3 text-left font-normal text-gray-900 dark:text-gray-100"
                     >
-                      {performance.sp500Comparison.outperformance >= 0 ? '+' : ''}
-                      {performance.sp500Comparison.outperformance.toFixed(2)}%
-                    </p>
-                    <p className="text-xs text-gray-400 dark:text-gray-500 mt-2 tabular-nums">
-                      Tu CAGR: {performance.annualizedReturn.toFixed(2)}% | S&P 500:{' '}
-                      {performance.sp500Comparison.historicalAnnualReturn}%
-                    </p>
-                  </>
-                ) : (
-                  <p className="text-2xl sm:text-3xl font-bold tabular-nums leading-none text-gray-900 dark:text-gray-100">
-                    {performance.annualizedReturn.toFixed(2)}% vs{' '}
-                    {performance.sp500Comparison.historicalAnnualReturn}%
-                  </p>
-                )}
-              </div>
-            )}
-          </>
+                      {t(`dashboard.returns.${key}`)}
+                    </th>
+                    <td className="py-2 pr-3 text-right text-gray-600 dark:text-gray-400">
+                      {detail}
+                    </td>
+                    <td
+                      className={`py-2 text-right text-base font-semibold whitespace-nowrap ${percent >= 0 ? 'text-green-700 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}
+                    >
+                      {percent >= 0 ? '+' : ''}
+                      {formatDecimal(percent, 2)}%
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
+
+        <div className="stat-card md:col-span-2 xl:col-span-1">
+          <p className="text-sm text-gray-600 dark:text-gray-400 mb-1">{t('dashboard.debt')}</p>
+          <p
+            className={`text-2xl font-semibold tabular-nums ${stats.totalDebts > 0 ? 'text-red-600 dark:text-red-400' : 'text-gray-900 dark:text-gray-100'}`}
+          >
+            {fmtShort(stats.totalDebts)}
+          </p>
+          <dl className="mt-4 text-sm tabular-nums divide-y divide-gray-200 dark:divide-gray-700">
+            {[
+              [
+                t('debts.badDebt'),
+                stats.totalBadDebts,
+                'font-semibold text-red-600 dark:text-red-400',
+              ],
+              [
+                t('debts.goodDebt'),
+                stats.totalGoodDebts,
+                'font-semibold text-blue-600 dark:text-blue-400',
+              ],
+              [
+                t('dashboard.monthlyPayments'),
+                stats.totalMonthlyDebtPayments || 0,
+                'text-gray-900 dark:text-gray-100',
+              ],
+            ]
+              .filter(([, value], i) => i === 2 || value > 0)
+              .map(([label, value, color]) => (
+                <div key={label} className="flex justify-between gap-3 py-2">
+                  <dt className="text-gray-600 dark:text-gray-400">{label}</dt>
+                  <dd className={color}>{fmtShort(value)}</dd>
+                </div>
+              ))}
+          </dl>
+        </div>
       </div>
 
       {/* Fila 1: Gráficas de evolución (patrimonio total + inversiones) */}
@@ -922,10 +763,9 @@ const Dashboard = () => {
             }));
             const last = balanceData[balanceData.length - 1]?.balance || 0;
             const delta = last - (balanceData[0]?.balance || 0);
-            const fmtFull = (v) =>
-              new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(v);
+            const fmtFull = (v) => numberFormat({ style: 'currency', currency: 'EUR' }).format(v);
             const fmtCompact = (v) =>
-              new Intl.NumberFormat('es-ES', {
+              numberFormat({
                 style: 'currency',
                 currency: 'EUR',
                 notation: 'compact',
@@ -949,12 +789,6 @@ const Dashboard = () => {
                 </p>
                 <ResponsiveContainer width="100%" height={220}>
                   <AreaChart data={balanceData} margin={{ top: 4, right: 4, left: 0, bottom: 0 }}>
-                    <defs>
-                      <linearGradient id="balanceGradient" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#0ea5e9" stopOpacity={0.25} />
-                        <stop offset="100%" stopColor="#0ea5e9" stopOpacity={0} />
-                      </linearGradient>
-                    </defs>
                     <CartesianGrid
                       strokeDasharray="3 3"
                       stroke={isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)'}
@@ -992,12 +826,13 @@ const Dashboard = () => {
                       type="monotone"
                       dataKey="balance"
                       name={t('dashboard.totalNetWorth')}
-                      stroke="#0ea5e9"
-                      strokeWidth={2.5}
-                      fill="url(#balanceGradient)"
+                      stroke="var(--user-color-500)"
+                      strokeWidth={1.75}
+                      fill="var(--user-color-500)"
+                      fillOpacity={0.1}
                       baseValue="dataMin"
                       dot={false}
-                      activeDot={{ r: 5, strokeWidth: 0, fill: '#0ea5e9' }}
+                      activeDot={{ r: 5, strokeWidth: 0, fill: 'var(--user-color-500)' }}
                       isAnimationActive
                       animationDuration={800}
                       animationEasing="ease-out"
@@ -1018,10 +853,9 @@ const Dashboard = () => {
               value: item.totalValue,
             }));
             const last = invData[invData.length - 1]?.value || 0;
-            const fmtFull = (v) =>
-              new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(v);
+            const fmtFull = (v) => numberFormat({ style: 'currency', currency: 'EUR' }).format(v);
             const fmtCompact = (v) =>
-              new Intl.NumberFormat('es-ES', {
+              numberFormat({
                 style: 'currency',
                 currency: 'EUR',
                 notation: 'compact',
@@ -1034,16 +868,17 @@ const Dashboard = () => {
                 <div className="flex items-start justify-between mb-1">
                   <div>
                     <h2 className="text-sm font-medium text-gray-500 dark:text-gray-400">
-                      Evolución de Inversiones
+                      Evolución de inversiones
                     </h2>
                     <p className="text-2xl font-bold text-gray-900 dark:text-gray-100 mt-0.5 tabular-nums">
                       {fmtFull(last)}
                     </p>
                   </div>
                   <span
-                    className={`inline-flex items-center gap-1 text-sm font-semibold px-2.5 py-1 rounded-full mt-1 ${retPct >= 0 ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-400' : 'bg-red-100 text-red-600 dark:bg-red-900/40 dark:text-red-400'}`}
+                    className={`text-sm font-semibold tabular-nums ${retPct >= 0 ? 'text-green-700 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}
                   >
-                    {retPct >= 0 ? '▲' : '▼'} {Math.abs(retPct).toFixed(2)}%
+                    {retPct >= 0 ? '+' : ''}
+                    {formatDecimal(retPct, 2)}%
                   </span>
                 </div>
                 <p className="text-xs text-gray-400 dark:text-gray-500 mb-4 tabular-nums">
@@ -1052,12 +887,6 @@ const Dashboard = () => {
                 </p>
                 <ResponsiveContainer width="100%" height={220}>
                   <AreaChart data={invData} margin={{ top: 4, right: 4, left: 0, bottom: 0 }}>
-                    <defs>
-                      <linearGradient id="investmentsGradient" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#8b5cf6" stopOpacity={0.25} />
-                        <stop offset="100%" stopColor="#8b5cf6" stopOpacity={0} />
-                      </linearGradient>
-                    </defs>
                     <CartesianGrid
                       strokeDasharray="3 3"
                       stroke={isDark ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)'}
@@ -1094,13 +923,14 @@ const Dashboard = () => {
                     <Area
                       type="monotone"
                       dataKey="value"
-                      name="Valor Total Inversiones"
-                      stroke="#8b5cf6"
-                      strokeWidth={2.5}
-                      fill="url(#investmentsGradient)"
+                      name="Valor total inversiones"
+                      stroke="var(--user-color-500)"
+                      strokeWidth={1.75}
+                      fill="var(--user-color-500)"
+                      fillOpacity={0.1}
                       baseValue="dataMin"
                       dot={false}
-                      activeDot={{ r: 5, strokeWidth: 0, fill: '#8b5cf6' }}
+                      activeDot={{ r: 5, strokeWidth: 0, fill: 'var(--user-color-500)' }}
                       isAnimationActive
                       animationDuration={800}
                       animationEasing="ease-out"
@@ -1134,7 +964,7 @@ const Dashboard = () => {
                   isMobile
                     ? false
                     : ({ name, percent }) =>
-                        percent >= 0.08 ? `${name} ${(percent * 100).toFixed(0)}%` : ''
+                        percent >= 0.08 ? `${name} ${formatDecimal(percent * 100, 0)}%` : ''
                 }
                 labelLine={
                   isMobile ? false : { stroke: isDark ? '#525252' : '#d1d5db', strokeWidth: 1 }
@@ -1171,11 +1001,11 @@ const Dashboard = () => {
                         </span>
                       </div>
                       <div className="text-xs text-gray-500 dark:text-gray-400">
-                        {new Intl.NumberFormat('es-ES', {
+                        {numberFormat({
                           style: 'currency',
                           currency: 'EUR',
                         }).format(entry.value)}{' '}
-                        · {pct.toFixed(1)}%
+                        · {formatDecimal(pct, 1)}%
                       </div>
                     </div>
                   );
@@ -1199,7 +1029,7 @@ const Dashboard = () => {
                       className="w-2.5 h-2.5 rounded-full shrink-0"
                       style={{ backgroundColor: color }}
                     />
-                    {entry.name} {pct.toFixed(0)}%
+                    {entry.name} {formatDecimal(pct, 0)}%
                   </span>
                 );
               })}
@@ -1230,7 +1060,7 @@ const Dashboard = () => {
                       ? false
                       : ({ id, percent }) =>
                           percent >= 0.08
-                            ? `${t(`dashboard.assetType.${id}`)} ${(percent * 100).toFixed(0)}%`
+                            ? `${t(`dashboard.assetType.${id}`)} ${formatDecimal(percent * 100, 0)}%`
                             : ''
                   }
                   labelLine={
@@ -1270,11 +1100,11 @@ const Dashboard = () => {
                           </span>
                         </div>
                         <div className="text-xs text-gray-500 dark:text-gray-400">
-                          {new Intl.NumberFormat('es-ES', {
+                          {numberFormat({
                             style: 'currency',
                             currency: 'EUR',
                           }).format(entry.value)}{' '}
-                          · {pct.toFixed(1)}%
+                          · {formatDecimal(pct, 1)}%
                         </div>
                       </div>
                     );
@@ -1298,7 +1128,7 @@ const Dashboard = () => {
                         className="w-2.5 h-2.5 rounded-full shrink-0"
                         style={{ backgroundColor: color }}
                       />
-                      {t(`dashboard.assetType.${entry.id}`)} {pct.toFixed(0)}%
+                      {t(`dashboard.assetType.${entry.id}`)} {formatDecimal(pct, 0)}%
                     </span>
                   );
                 })}
@@ -1331,7 +1161,7 @@ const Dashboard = () => {
                 axisLine={{ stroke: isDark ? '#404040' : '#e5e7eb' }}
                 tickLine={false}
                 tickFormatter={(v) =>
-                  new Intl.NumberFormat('es-ES', {
+                  numberFormat({
                     style: 'currency',
                     currency: 'EUR',
                     notation: 'compact',
@@ -1382,7 +1212,7 @@ const Dashboard = () => {
                               </span>
                             </span>
                             <span className="font-medium text-gray-900 dark:text-gray-100 tabular-nums shrink-0">
-                              {new Intl.NumberFormat('es-ES', {
+                              {numberFormat({
                                 style: 'currency',
                                 currency: 'EUR',
                               }).format(sub.value || 0)}
@@ -1391,7 +1221,7 @@ const Dashboard = () => {
                         ))
                       ) : (
                         <p className="text-sm text-gray-600 dark:text-gray-400">
-                          {new Intl.NumberFormat('es-ES', {
+                          {numberFormat({
                             style: 'currency',
                             currency: 'EUR',
                           }).format(entry.total)}
@@ -1400,7 +1230,7 @@ const Dashboard = () => {
                       <div className="flex justify-between gap-4 mt-1.5 pt-1.5 border-t border-gray-200 dark:border-gray-600 font-semibold text-gray-900 dark:text-gray-100 text-sm">
                         <span>Total</span>
                         <span className="tabular-nums">
-                          {new Intl.NumberFormat('es-ES', {
+                          {numberFormat({
                             style: 'currency',
                             currency: 'EUR',
                           }).format(entry.total)}
@@ -1543,7 +1373,7 @@ const Dashboard = () => {
                   const fontSize = Math.max(10, Math.min(30, Math.floor(minSide / 8)));
                   const pctStr =
                     totalReturnPercent != null && !Number.isNaN(totalReturnPercent)
-                      ? `${totalReturnPercent >= 0 ? '+' : ''}${totalReturnPercent.toFixed(2)}%`
+                      ? `${totalReturnPercent >= 0 ? '+' : ''}${formatDecimal(totalReturnPercent, 2)}%`
                       : '';
                   return (
                     <g>
@@ -1634,7 +1464,7 @@ const Dashboard = () => {
                 {performance.historicalReturns.map((yr) => {
                   const isPositive = yr.totalChange >= 0;
                   const fmt = (v) =>
-                    new Intl.NumberFormat('es-ES', {
+                    numberFormat({
                       style: 'currency',
                       currency: 'EUR',
                       maximumFractionDigits: 0,
@@ -1658,10 +1488,10 @@ const Dashboard = () => {
                             {fmt(yr.totalChange)}
                           </span>
                           <span
-                            className={`text-xs font-semibold px-1.5 py-0.5 rounded ${isPositive ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400' : 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400'}`}
+                            className={`text-xs font-semibold ${isPositive ? 'text-green-700 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}
                           >
                             {isPositive ? '+' : ''}
-                            {yr.changePercent.toFixed(2)}%
+                            {formatDecimal(yr.changePercent, 2)}%
                           </span>
                         </div>
                       </td>
@@ -1724,13 +1554,13 @@ const Dashboard = () => {
 
               <div className="space-y-4">
                 {/* Balance Total y Capital Aportado */}
-                <div className="bg-gray-50 dark:bg-[#2c2c2e]/50 rounded p-4">
+                <div className="bg-gray-50 dark:bg-gray-800/60 rounded p-4">
                   <div className="flex items-center justify-between mb-2">
                     <span className="text-sm font-medium text-gray-600 dark:text-gray-400">
                       {t('dashboard.totalBalance')}
                     </span>
                     <span className="text-lg font-bold text-gray-900 dark:text-gray-100">
-                      {new Intl.NumberFormat('es-ES', {
+                      {numberFormat({
                         style: 'currency',
                         currency: 'EUR',
                         maximumFractionDigits: 0,
@@ -1744,7 +1574,7 @@ const Dashboard = () => {
                           {t('dashboard.contributedCapital')}
                         </span>
                         <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                          {new Intl.NumberFormat('es-ES', {
+                          {numberFormat({
                             style: 'currency',
                             currency: 'EUR',
                             maximumFractionDigits: 0,
@@ -1767,7 +1597,7 @@ const Dashboard = () => {
                                 className={`text-sm font-semibold ${totalReturn >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}
                               >
                                 {totalReturn >= 0 ? '+' : ''}
-                                {new Intl.NumberFormat('es-ES', {
+                                {numberFormat({
                                   style: 'currency',
                                   currency: 'EUR',
                                   maximumFractionDigits: 0,
@@ -1777,7 +1607,7 @@ const Dashboard = () => {
                                 className={`text-xs ml-2 ${totalReturnPercent >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}
                               >
                                 ({totalReturnPercent >= 0 ? '+' : ''}
-                                {totalReturnPercent.toFixed(2)}%)
+                                {formatDecimal(totalReturnPercent, 2)}%)
                               </span>
                             </div>
                           </div>
@@ -1789,7 +1619,7 @@ const Dashboard = () => {
 
                 {/* Patrimonio Neto */}
                 {stats.totalDebts > 0 && (
-                  <div className="bg-gray-50 dark:bg-[#2c2c2e]/50 rounded p-4 space-y-2">
+                  <div className="bg-gray-50 dark:bg-gray-800/60 rounded p-4 space-y-2">
                     {stats.totalBadDebts > 0 && (
                       <div className="flex items-center justify-between">
                         <span className="text-xs text-red-500 dark:text-red-400">
@@ -1797,7 +1627,7 @@ const Dashboard = () => {
                         </span>
                         <span className="text-xs font-medium text-red-600 dark:text-red-400">
                           -
-                          {new Intl.NumberFormat('es-ES', {
+                          {numberFormat({
                             style: 'currency',
                             currency: 'EUR',
                             maximumFractionDigits: 0,
@@ -1807,11 +1637,11 @@ const Dashboard = () => {
                     )}
                     {stats.totalGoodDebts > 0 && (
                       <div className="flex items-center justify-between">
-                        <span className="text-xs text-emerald-600 dark:text-emerald-400">
+                        <span className="text-xs text-blue-600 dark:text-blue-400">
                           {t('debts.goodDebt')} ({t('debts.goodDebtNotDeducted')})
                         </span>
-                        <span className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
-                          {new Intl.NumberFormat('es-ES', {
+                        <span className="text-xs font-medium text-blue-600 dark:text-blue-400">
+                          {numberFormat({
                             style: 'currency',
                             currency: 'EUR',
                             maximumFractionDigits: 0,
@@ -1829,10 +1659,10 @@ const Dashboard = () => {
                   </h3>
                   <div className="flex items-center justify-between">
                     <span className="text-sm text-gray-600 dark:text-gray-400">
-                      Capital Invertido
+                      Capital invertido
                     </span>
                     <span className="text-sm font-semibold text-gray-900 dark:text-gray-100">
-                      {new Intl.NumberFormat('es-ES', {
+                      {numberFormat({
                         style: 'currency',
                         currency: 'EUR',
                         maximumFractionDigits: 0,
@@ -1842,7 +1672,7 @@ const Dashboard = () => {
                   <div className="flex items-center justify-between">
                     <span className="text-sm text-gray-600 dark:text-gray-400">Efectivo</span>
                     <span className="text-sm font-semibold text-gray-900 dark:text-gray-100">
-                      {new Intl.NumberFormat('es-ES', {
+                      {numberFormat({
                         style: 'currency',
                         currency: 'EUR',
                         maximumFractionDigits: 0,
@@ -1856,7 +1686,7 @@ const Dashboard = () => {
                       totalAssets > 0 ? ((stats.totalCashSavings || 0) / totalAssets) * 100 : 0;
                     const investmentPercent =
                       totalAssets > 0 ? ((stats.totalInvestments || 0) / totalAssets) * 100 : 0;
-                    const cashColor = ASSET_CLASS_COLORS['Efectivo'] || '#f59e0b';
+                    const cashColor = 'var(--tc-border-strong)';
 
                     return (
                       <div className="pt-3 border-t border-gray-200 dark:border-gray-700 space-y-2">
@@ -1867,7 +1697,7 @@ const Dashboard = () => {
                           <div className="h-full flex">
                             {investmentPercent > 0 && (
                               <div
-                                className="bg-green-500 dark:bg-green-600 transition-all duration-300"
+                                className="bg-user-accent transition-all duration-300"
                                 style={{ width: `${investmentPercent}%` }}
                               />
                             )}
@@ -1884,9 +1714,9 @@ const Dashboard = () => {
                         </div>
                         <div className="flex items-center justify-between text-xs">
                           <div className="flex items-center gap-2">
-                            <div className="w-2 h-2 rounded-full bg-green-500 dark:bg-green-600"></div>
+                            <div className="w-2 h-2 rounded-full bg-user-accent"></div>
                             <span className="text-gray-600 dark:text-gray-400">
-                              {t('dashboard.invested')}: {investmentPercent.toFixed(1)}%
+                              {t('dashboard.invested')}: {formatDecimal(investmentPercent, 1)}%
                             </span>
                           </div>
                           <div className="flex items-center gap-2">
@@ -1895,7 +1725,7 @@ const Dashboard = () => {
                               style={{ backgroundColor: cashColor }}
                             ></div>
                             <span className="text-gray-600 dark:text-gray-400">
-                              {t('dashboard.cash')}: {cashPercent.toFixed(1)}%
+                              {t('dashboard.cash')}: {formatDecimal(cashPercent, 1)}%
                             </span>
                           </div>
                         </div>
@@ -1912,7 +1742,7 @@ const Dashboard = () => {
                     </h3>
                     <div className="grid grid-cols-2 gap-3">
                       {accumulatedReturn !== null && accumulatedReturnPercent !== null && (
-                        <div className="bg-gray-50 dark:bg-[#2c2c2e]/50 rounded p-3">
+                        <div className="bg-gray-50 dark:bg-gray-800/60 rounded p-3">
                           <div className="text-xs text-gray-500 dark:text-gray-400 mb-1">
                             Acumulado
                           </div>
@@ -1920,10 +1750,10 @@ const Dashboard = () => {
                             className={`text-sm font-bold ${(accumulatedReturnPercent || 0) >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}
                           >
                             {(accumulatedReturnPercent || 0) >= 0 ? '+' : ''}
-                            {(accumulatedReturnPercent || 0).toFixed(2)}%
+                            {formatDecimal(accumulatedReturnPercent || 0, 2)}%
                           </div>
                           <div className="text-xs text-gray-600 dark:text-gray-400 mt-1">
-                            {new Intl.NumberFormat('es-ES', {
+                            {numberFormat({
                               style: 'currency',
                               currency: 'EUR',
                               notation: 'compact',
@@ -1932,31 +1762,25 @@ const Dashboard = () => {
                           </div>
                         </div>
                       )}
-                      {performance.annualizedReturn !== null &&
-                        performance.annualizedReturnPercent !== null && (
-                          <div className="bg-gray-50 dark:bg-[#2c2c2e]/50 rounded p-3">
-                            <div className="text-xs text-gray-500 dark:text-gray-400 mb-1">
-                              Anualizado
-                            </div>
-                            <div
-                              className={`text-sm font-bold ${(performance.annualizedReturnPercent || 0) >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}
-                            >
-                              {(performance.annualizedReturnPercent || 0) >= 0 ? '+' : ''}
-                              {(performance.annualizedReturnPercent || 0).toFixed(2)}%
-                            </div>
-                            <div className="text-xs text-gray-600 dark:text-gray-400 mt-1">
-                              {new Intl.NumberFormat('es-ES', {
-                                style: 'currency',
-                                currency: 'EUR',
-                                notation: 'compact',
-                                maximumFractionDigits: 1,
-                              }).format(performance.annualizedReturn || 0)}
-                            </div>
+                      {performance.annualizedReturn !== null && (
+                        <div className="bg-gray-50 dark:bg-gray-800/60 rounded p-3">
+                          <div className="text-xs text-gray-500 dark:text-gray-400 mb-1">
+                            Anualizado
                           </div>
-                        )}
+                          <div
+                            className={`text-sm font-bold ${performance.annualizedReturn >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}
+                          >
+                            {performance.annualizedReturn >= 0 ? '+' : ''}
+                            {formatDecimal(performance.annualizedReturn, 2)}%
+                          </div>
+                          <div className="text-xs text-gray-600 dark:text-gray-400 mt-1">
+                            {formatDecimal(performance.years, 1)} {t('dashboard.returns.years')}
+                          </div>
+                        </div>
+                      )}
                       {performance.monthlyReturn !== null &&
                         performance.monthlyReturnPercent !== null && (
-                          <div className="bg-gray-50 dark:bg-[#2c2c2e]/50 rounded p-3">
+                          <div className="bg-gray-50 dark:bg-gray-800/60 rounded p-3">
                             <div className="text-xs text-gray-500 dark:text-gray-400 mb-1">
                               Mensual
                             </div>
@@ -1964,10 +1788,10 @@ const Dashboard = () => {
                               className={`text-sm font-bold ${(performance.monthlyReturnPercent || 0) >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}
                             >
                               {(performance.monthlyReturnPercent || 0) >= 0 ? '+' : ''}
-                              {(performance.monthlyReturnPercent || 0).toFixed(2)}%
+                              {formatDecimal(performance.monthlyReturnPercent || 0, 2)}%
                             </div>
                             <div className="text-xs text-gray-600 dark:text-gray-400 mt-1">
-                              {new Intl.NumberFormat('es-ES', {
+                              {numberFormat({
                                 style: 'currency',
                                 currency: 'EUR',
                                 notation: 'compact',
@@ -1978,7 +1802,7 @@ const Dashboard = () => {
                         )}
                       {performance.dailyReturn !== null &&
                         performance.dailyReturnPercent !== null && (
-                          <div className="bg-gray-50 dark:bg-[#2c2c2e]/50 rounded p-3">
+                          <div className="bg-gray-50 dark:bg-gray-800/60 rounded p-3">
                             <div className="text-xs text-gray-500 dark:text-gray-400 mb-1">
                               Diario
                             </div>
@@ -1986,10 +1810,10 @@ const Dashboard = () => {
                               className={`text-sm font-bold ${(performance.dailyReturnPercent || 0) >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}
                             >
                               {(performance.dailyReturnPercent || 0) >= 0 ? '+' : ''}
-                              {(performance.dailyReturnPercent || 0).toFixed(2)}%
+                              {formatDecimal(performance.dailyReturnPercent || 0, 2)}%
                             </div>
                             <div className="text-xs text-gray-600 dark:text-gray-400 mt-1">
-                              {new Intl.NumberFormat('es-ES', {
+                              {numberFormat({
                                 style: 'currency',
                                 currency: 'EUR',
                                 notation: 'compact',
@@ -2000,7 +1824,7 @@ const Dashboard = () => {
                         )}
                     </div>
                     {performance.vsSP500 !== null && performance.vsSP500 !== undefined && (
-                      <div className="bg-gray-50 dark:bg-[#2c2c2e]/50 rounded p-3 mt-3">
+                      <div className="bg-gray-50 dark:bg-gray-800/60 rounded p-3 mt-3">
                         <div className="text-xs text-gray-500 dark:text-gray-400 mb-1">
                           vs S&P 500
                         </div>
@@ -2008,7 +1832,7 @@ const Dashboard = () => {
                           className={`text-sm font-bold ${(performance.vsSP500 || 0) >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}
                         >
                           {(performance.vsSP500 || 0) >= 0 ? '+' : ''}
-                          {(performance.vsSP500 || 0).toFixed(2)}%
+                          {formatDecimal(performance.vsSP500 || 0, 2)}%
                         </div>
                       </div>
                     )}
@@ -2071,9 +1895,9 @@ const Dashboard = () => {
                 {/* Columna izquierda */}
                 <div className="space-y-4 overflow-y-auto pr-2 h-full">
                   {/* Información básica */}
-                  <div className="bg-gray-50 dark:bg-[#2c2c2e]/50 rounded p-4">
+                  <div className="bg-gray-50 dark:bg-gray-800/60 rounded p-4">
                     <h3 className="font-semibold text-gray-900 dark:text-gray-100 mb-3">
-                      Información Básica
+                      Información básica
                     </h3>
                     <div className="grid grid-cols-2 gap-4 text-sm">
                       <div>
@@ -2113,21 +1937,17 @@ const Dashboard = () => {
                       )}
                       {selectedTreemapInvestment.assetClass && (
                         <div className="col-span-2">
-                          <span className="text-gray-600 dark:text-gray-400">Clase de Activo:</span>
+                          <span className="text-gray-600 dark:text-gray-400">Clase de activo:</span>
                           <div className="mt-1 flex items-center gap-2 flex-wrap">
                             {selectedTreemapInvestment.assetClass === 'fixed_income' && (
                               <>
-                                <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-blue-100 dark:bg-blue-900 text-blue-800 dark:text-blue-200">
+                                <span className="tag tag-fixed">
                                   {t('investments.assetClassLabels.fixedIncome')}
                                 </span>
                                 {getFixedIncomeSubtypeLabel(
                                   selectedTreemapInvestment.fixedIncomeSubtype
                                 ) && (
-                                  <span
-                                    className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${getFixedIncomeSubtypeTone(
-                                      selectedTreemapInvestment.fixedIncomeSubtype
-                                    )}`}
-                                  >
+                                  <span className="tag">
                                     {getFixedIncomeSubtypeLabel(
                                       selectedTreemapInvestment.fixedIncomeSubtype
                                     )}
@@ -2136,13 +1956,13 @@ const Dashboard = () => {
                               </>
                             )}
                             {selectedTreemapInvestment.assetClass === 'variable_income' && (
-                              <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-green-100 dark:bg-green-900 text-green-800 dark:text-green-200">
+                              <span className="tag tag-variable">
                                 {t('investments.assetClassLabels.variableIncome')}
                               </span>
                             )}
                             {selectedTreemapInvestment.assetClass === 'mixed' && (
                               <>
-                                <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-purple-100 dark:bg-purple-900 text-purple-800 dark:text-purple-200">
+                                <span className="tag">
                                   {t('investments.assetClassLabels.mixed')}
                                 </span>
                                 <span className="text-xs text-gray-600 dark:text-gray-400">
@@ -2154,7 +1974,7 @@ const Dashboard = () => {
                               </>
                             )}
                             {selectedTreemapInvestment.isAlternative && (
-                              <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-amber-100 dark:bg-amber-900 text-amber-800 dark:text-amber-200">
+                              <span className="tag tag-alternative">
                                 {t('investments.assetClassLabels.alternative')}
                               </span>
                             )}
@@ -2163,7 +1983,7 @@ const Dashboard = () => {
                       )}
                       {selectedTreemapInvestment.isAutomatedPortfolio && (
                         <div className="col-span-2">
-                          <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-indigo-100 dark:bg-indigo-900 text-indigo-800 dark:text-indigo-200">
+                          <span className="tag">
                             {t('investments.investmentTypes.automatedPortfolio')}
                           </span>
                         </div>
@@ -2172,9 +1992,9 @@ const Dashboard = () => {
                   </div>
 
                   {/* Información financiera */}
-                  <div className="bg-gray-50 dark:bg-[#2c2c2e]/50 rounded p-4">
+                  <div className="bg-gray-50 dark:bg-gray-800/60 rounded p-4">
                     <h3 className="font-semibold text-gray-900 dark:text-gray-100 mb-3">
-                      Información Financiera
+                      Información financiera
                     </h3>
                     <div className="space-y-3 text-sm">
                       {selectedTreemapInvestment.isAutomatedPortfolio ? (
@@ -2184,7 +2004,7 @@ const Dashboard = () => {
                               Monto invertido:
                             </span>
                             <span className="font-medium text-gray-900 dark:text-gray-100">
-                              {new Intl.NumberFormat('es-ES', {
+                              {numberFormat({
                                 style: 'currency',
                                 currency: selectedTreemapInvestment.currency,
                               }).format(selectedTreemapInvestment.quantity)}
@@ -2205,7 +2025,10 @@ const Dashboard = () => {
                           <div className="flex justify-between">
                             <span className="text-gray-600 dark:text-gray-400">Cantidad:</span>
                             <span className="font-medium text-gray-900 dark:text-gray-100">
-                              {selectedTreemapInvestment.quantity} unidades
+                              {numberFormat({ maximumFractionDigits: 8 }).format(
+                                selectedTreemapInvestment.quantity
+                              )}{' '}
+                              unidades
                             </span>
                           </div>
                           {selectedTreemapInvestment.averagePurchasePrice && (
@@ -2247,7 +2070,7 @@ const Dashboard = () => {
                           <div className="flex justify-between pt-2 border-t border-gray-200 dark:border-gray-600">
                             <span className="text-gray-600 dark:text-gray-400">Valor total:</span>
                             <span className="font-bold text-gray-900 dark:text-gray-100">
-                              {new Intl.NumberFormat('es-ES', {
+                              {numberFormat({
                                 style: 'currency',
                                 currency: selectedTreemapInvestment.currency,
                               }).format(
@@ -2259,7 +2082,7 @@ const Dashboard = () => {
                         </>
                       )}
                       <div className="flex justify-between pt-2 border-t border-gray-200 dark:border-gray-600">
-                        <span className="text-gray-600 dark:text-gray-400">Ganancia/Pérdida:</span>
+                        <span className="text-gray-600 dark:text-gray-400">Ganancia/pérdida:</span>
                         <span
                           className={`font-bold flex items-center ${
                             calculateProfitLoss(selectedTreemapInvestment) >= 0
@@ -2272,12 +2095,16 @@ const Dashboard = () => {
                           ) : (
                             <TrendingDown className="h-4 w-4 mr-1" />
                           )}
-                          {new Intl.NumberFormat('es-ES', {
+                          {numberFormat({
                             style: 'currency',
                             currency: selectedTreemapInvestment.currency,
                           }).format(calculateProfitLoss(selectedTreemapInvestment))}
                           <span className="ml-2">
-                            ({calculateProfitLossPercentage(selectedTreemapInvestment).toFixed(2)}
+                            (
+                            {formatDecimal(
+                              calculateProfitLossPercentage(selectedTreemapInvestment),
+                              2
+                            )}
                             %)
                           </span>
                         </span>
@@ -2286,7 +2113,7 @@ const Dashboard = () => {
                   </div>
 
                   {/* Fechas */}
-                  <div className="bg-gray-50 dark:bg-[#2c2c2e]/50 rounded p-4">
+                  <div className="bg-gray-50 dark:bg-gray-800/60 rounded p-4">
                     <h3 className="font-semibold text-gray-900 dark:text-gray-100 mb-3">Fechas</h3>
                     <div className="space-y-2 text-sm">
                       {selectedTreemapInvestment.purchaseDate && (
@@ -2329,7 +2156,7 @@ const Dashboard = () => {
                   {/* Configuración - Solo mostrar si se puede activar/desactivar actualización automática */}
                   {(selectedTreemapInvestment.symbol || selectedTreemapInvestment.isin) &&
                     !selectedTreemapInvestment.isAutomatedPortfolio && (
-                      <div className="bg-gray-50 dark:bg-[#2c2c2e]/50 rounded p-4">
+                      <div className="bg-gray-50 dark:bg-gray-800/60 rounded p-4">
                         <h3 className="font-semibold text-gray-900 dark:text-gray-100 mb-3">
                           Configuración
                         </h3>
@@ -2369,7 +2196,7 @@ const Dashboard = () => {
 
                   {/* Notas */}
                   {selectedTreemapInvestment.notes && (
-                    <div className="bg-gray-50 dark:bg-[#2c2c2e]/50 rounded p-4">
+                    <div className="bg-gray-50 dark:bg-gray-800/60 rounded p-4">
                       <h3 className="font-semibold text-gray-900 dark:text-gray-100 mb-2">Notas</h3>
                       <p className="text-sm text-gray-600 dark:text-gray-400 whitespace-pre-wrap">
                         {selectedTreemapInvestment.notes}
@@ -2381,9 +2208,9 @@ const Dashboard = () => {
                 {/* Columna derecha */}
                 <div className="flex flex-col gap-4 overflow-y-auto pl-2 h-full">
                   {/* Gráfica de evolución del valor */}
-                  <div className="bg-gray-50 dark:bg-[#2c2c2e]/50 rounded-xl p-4">
+                  <div className="bg-gray-50 dark:bg-gray-800/60 rounded-xl p-4">
                     <h3 className="font-semibold text-gray-900 dark:text-gray-100 mb-3">
-                      Evolución del Valor
+                      Evolución del valor
                     </h3>
                     {detailInvestmentHistory.length > 0 ? (
                       <div style={{ height: '290px' }}>
@@ -2399,12 +2226,6 @@ const Dashboard = () => {
                             }))}
                             margin={{ top: 10, right: 10, left: 0, bottom: 0 }}
                           >
-                            <defs>
-                              <linearGradient id="detailValueGradient" x1="0" y1="0" x2="0" y2="1">
-                                <stop offset="0%" stopColor="#0ea5e9" stopOpacity={0.35} />
-                                <stop offset="100%" stopColor="#0ea5e9" stopOpacity={0.02} />
-                              </linearGradient>
-                            </defs>
                             <CartesianGrid
                               strokeDasharray="3 3"
                               stroke={isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)'}
@@ -2432,7 +2253,7 @@ const Dashboard = () => {
                               axisLine={false}
                               tickLine={false}
                               tickFormatter={(value) =>
-                                new Intl.NumberFormat('es-ES', {
+                                numberFormat({
                                   style: 'currency',
                                   currency: selectedTreemapInvestment.currency,
                                   notation: 'compact',
@@ -2446,7 +2267,7 @@ const Dashboard = () => {
                                 if (!active || !payload?.length) return null;
                                 const data = payload[0]?.payload;
                                 const totalValue = data?.value || 0;
-                                const formattedValue = new Intl.NumberFormat('es-ES', {
+                                const formattedValue = numberFormat({
                                   style: 'currency',
                                   currency: selectedTreemapInvestment.currency,
                                 }).format(totalValue);
@@ -2455,7 +2276,7 @@ const Dashboard = () => {
                                   : 'bg-white border-gray-200';
                                 return (
                                   <div className={`${bg} border rounded-xl shadow-xl px-4 py-3`}>
-                                    <p className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-2 uppercase tracking-wide">
+                                    <p className="text-[13px] font-medium text-gray-500 dark:text-gray-400 mb-2">
                                       {label}
                                     </p>
                                     <div className="flex justify-between items-center gap-4">
@@ -2473,10 +2294,11 @@ const Dashboard = () => {
                             <Area
                               type="monotone"
                               dataKey="value"
-                              name="Valor Total"
-                              stroke="#0ea5e9"
+                              name="Valor total"
+                              stroke="var(--user-color-500)"
                               strokeWidth={2}
-                              fill="url(#detailValueGradient)"
+                              fill="var(--user-color-500)"
+                              fillOpacity={0.1}
                               dot={false}
                               activeDot={{ r: 4, strokeWidth: 2, fill: 'white' }}
                               isAnimationActive
@@ -2497,9 +2319,9 @@ const Dashboard = () => {
                   </div>
 
                   {/* Gráfica de variación diaria */}
-                  <div className="bg-gray-50 dark:bg-[#2c2c2e]/50 rounded-xl p-4">
+                  <div className="bg-gray-50 dark:bg-gray-800/60 rounded-xl p-4">
                     <h3 className="font-semibold text-gray-900 dark:text-gray-100 mb-3">
-                      Variación Diaria
+                      Variación diaria
                     </h3>
                     {detailDailyVariations.length > 0 ? (
                       <div style={{ height: '290px' }}>
@@ -2555,7 +2377,7 @@ const Dashboard = () => {
                               axisLine={false}
                               tickLine={false}
                               tickFormatter={(value) =>
-                                new Intl.NumberFormat('es-ES', {
+                                numberFormat({
                                   style: 'currency',
                                   currency: selectedTreemapInvestment.currency,
                                   notation: 'compact',
@@ -2573,7 +2395,7 @@ const Dashboard = () => {
                                     ? data.dailyChange
                                     : 0;
                                 const dailyChangePercent = data?.dailyChangePercent;
-                                const formattedChange = new Intl.NumberFormat('es-ES', {
+                                const formattedChange = numberFormat({
                                   style: 'currency',
                                   currency: selectedTreemapInvestment.currency,
                                 }).format(Math.abs(dailyChange));
@@ -2584,7 +2406,7 @@ const Dashboard = () => {
                                   <div
                                     className={`${bg} border rounded-xl shadow-xl px-4 py-3 min-w-[160px]`}
                                   >
-                                    <p className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-2 uppercase tracking-wide">
+                                    <p className="text-[13px] font-medium text-gray-500 dark:text-gray-400 mb-2">
                                       {label}
                                     </p>
                                     <div className="space-y-2 text-sm">
@@ -2622,7 +2444,7 @@ const Dashboard = () => {
                                             }`}
                                           >
                                             {dailyChangePercent > 0 ? '+' : ''}
-                                            {dailyChangePercent.toFixed(2)}%
+                                            {formatDecimal(dailyChangePercent, 2)}%
                                           </span>
                                         </div>
                                       ) : (

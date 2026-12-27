@@ -19,12 +19,12 @@ import {
 import api from '../services/api';
 import LoadingSpinner from '../components/LoadingSpinner';
 import { useTranslation } from '../contexts/TranslationContext';
+import { formatDecimal, numberFormat } from '../utils/format';
 
-const fmt = (n) =>
-  new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(n ?? 0);
+const fmt = (n) => numberFormat({ style: 'currency', currency: 'EUR' }).format(n ?? 0);
 
 const fmtCompact = (n) => {
-  if (Math.abs(n) >= 1000) return `${(n / 1000).toFixed(1)}k€`;
+  if (Math.abs(n) >= 1000) return `${formatDecimal(n / 1000, 1)}k€`;
   return `${Math.round(n)}€`;
 };
 
@@ -159,7 +159,6 @@ const Reports = () => {
           <h1 className="text-2xl font-semibold text-gray-900 dark:text-gray-100 tracking-tight">
             {t('reports.title')}
           </h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">{t('reports.subtitle')}</p>
         </div>
 
         {/* Period selector */}
@@ -183,7 +182,7 @@ const Reports = () => {
       {/* Summary strip */}
       <div className="grid grid-cols-3 gap-4">
         <div className="card text-center">
-          <p className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-1">
+          <p className="text-[13px] font-medium text-gray-500 dark:text-gray-400 mb-1">
             {t('reports.income')}
           </p>
           <p className="text-lg font-bold text-green-600 dark:text-green-400 tabular-nums">
@@ -191,7 +190,7 @@ const Reports = () => {
           </p>
         </div>
         <div className="card text-center">
-          <p className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-1">
+          <p className="text-[13px] font-medium text-gray-500 dark:text-gray-400 mb-1">
             {t('reports.expenses')}
           </p>
           <p className="text-lg font-bold text-red-600 dark:text-red-400 tabular-nums">
@@ -199,7 +198,7 @@ const Reports = () => {
           </p>
         </div>
         <div className="card text-center">
-          <p className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-1">
+          <p className="text-[13px] font-medium text-gray-500 dark:text-gray-400 mb-1">
             {t('reports.avgSavingsRate')}
           </p>
           <p
@@ -218,7 +217,7 @@ const Reports = () => {
 
       {/* Income vs Expenses bar chart */}
       <div className="card">
-        <h3 className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-5">
+        <h3 className="text-[13px] font-medium text-gray-500 dark:text-gray-400 mb-5">
           {t('reports.incomeVsExpenses')}
         </h3>
         {periodData.length === 0 ? (
@@ -276,7 +275,7 @@ const Reports = () => {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Spending by category */}
         <div className="card">
-          <h3 className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-5">
+          <h3 className="text-[13px] font-medium text-gray-500 dark:text-gray-400 mb-5">
             {t('reports.spendingByCategory')}
           </h3>
           {categoryData.length === 0 ? (
@@ -327,7 +326,7 @@ const Reports = () => {
 
         {/* Savings rate evolution */}
         <div className="card">
-          <h3 className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-5">
+          <h3 className="text-[13px] font-medium text-gray-500 dark:text-gray-400 mb-5">
             {t('reports.savingsEvolution')}
           </h3>
           {periodData.length === 0 ? (
@@ -336,12 +335,6 @@ const Reports = () => {
             <div style={{ height: 160 }}>
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={periodData}>
-                  <defs>
-                    <linearGradient id="savingsGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="var(--user-color-600)" stopOpacity={0.2} />
-                      <stop offset="95%" stopColor="var(--user-color-600)" stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
                   <CartesianGrid strokeDasharray="3 3" stroke="rgba(0,0,0,0.06)" vertical={false} />
                   <XAxis
                     dataKey="label"
@@ -370,7 +363,8 @@ const Reports = () => {
                     dataKey="savingsRate"
                     stroke="var(--user-color-600)"
                     strokeWidth={2}
-                    fill="url(#savingsGrad)"
+                    fill="var(--user-color-500)"
+                    fillOpacity={0.1}
                     dot={{ r: 3, fill: 'var(--user-color-600)' }}
                   />
                 </AreaChart>

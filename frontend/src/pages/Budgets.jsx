@@ -6,9 +6,9 @@ import { ChevronLeft, ChevronRight, Plus, Edit, Trash2, AlertTriangle } from 'lu
 import api from '../services/api';
 import LoadingSpinner from '../components/LoadingSpinner';
 import { useTranslation } from '../contexts/TranslationContext';
+import { numberFormat } from '../utils/format';
 
-const fmt = (n) =>
-  new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(n ?? 0);
+const fmt = (n) => numberFormat({ style: 'currency', currency: 'EUR' }).format(n ?? 0);
 
 const ProgressBar = ({ pct }) => {
   const clamped = Math.min(pct, 100);
@@ -167,7 +167,6 @@ const Budgets = () => {
           <h1 className="text-2xl font-semibold text-gray-900 dark:text-gray-100 tracking-tight">
             {t('budgets.title')}
           </h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">{t('budgets.subtitle')}</p>
         </div>
         <button onClick={openNew} className="btn-primary flex items-center gap-2 flex-shrink-0">
           <Plus className="h-4 w-4" />
@@ -178,6 +177,7 @@ const Budgets = () => {
       {/* Month navigator */}
       <div className="flex items-center justify-center gap-3">
         <button
+          aria-label={t('common.previous')}
           onClick={() => setCurrentMonth(subMonths(currentMonth, 1))}
           className="p-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-500 transition-colors"
         >
@@ -187,6 +187,7 @@ const Budgets = () => {
           {format(currentMonth, 'MMMM yyyy', { locale: es })}
         </h2>
         <button
+          aria-label={t('common.next')}
           onClick={() => setCurrentMonth(addMonths(currentMonth, 1))}
           className="p-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-500 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
           disabled={isCurrentMonth}
@@ -200,7 +201,7 @@ const Budgets = () => {
         <div className="card">
           <div className="grid grid-cols-3 divide-x divide-gray-100 dark:divide-gray-800">
             <div className="px-4 first:pl-0">
-              <p className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-1">
+              <p className="text-[13px] font-medium text-gray-500 dark:text-gray-400 mb-1">
                 {t('budgets.totalBudgeted')}
               </p>
               <p className="text-xl font-bold text-gray-900 dark:text-gray-100 tabular-nums">
@@ -208,7 +209,7 @@ const Budgets = () => {
               </p>
             </div>
             <div className="px-4">
-              <p className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-1">
+              <p className="text-[13px] font-medium text-gray-500 dark:text-gray-400 mb-1">
                 {t('budgets.totalSpent')}
               </p>
               <p className="text-xl font-bold text-red-600 dark:text-red-400 tabular-nums">
@@ -216,7 +217,7 @@ const Budgets = () => {
               </p>
             </div>
             <div className="px-4">
-              <p className="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-1">
+              <p className="text-[13px] font-medium text-gray-500 dark:text-gray-400 mb-1">
                 {t('budgets.totalRemaining')}
               </p>
               <p
@@ -245,19 +246,19 @@ const Budgets = () => {
         <div className="card overflow-hidden p-0">
           {/* Column headers */}
           <div className="grid grid-cols-[1fr_120px_120px_120px_80px_64px] gap-x-4 px-5 py-3 border-b border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-900/50">
-            <span className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide">
+            <span className="text-[13px] font-medium text-gray-500 dark:text-gray-400">
               {t('budgets.category')}
             </span>
-            <span className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide text-right">
+            <span className="text-[13px] font-medium text-gray-500 dark:text-gray-400 text-right">
               {t('budgets.budgeted')}
             </span>
-            <span className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide text-right">
+            <span className="text-[13px] font-medium text-gray-500 dark:text-gray-400 text-right">
               {t('budgets.spent')}
             </span>
-            <span className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide text-right">
+            <span className="text-[13px] font-medium text-gray-500 dark:text-gray-400 text-right">
               {t('budgets.remaining')}
             </span>
-            <span className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide text-center">
+            <span className="text-[13px] font-medium text-gray-500 dark:text-gray-400 text-center">
               {t('budgets.usage')}
             </span>
             <span />
@@ -320,12 +321,14 @@ const Budgets = () => {
               {/* Actions */}
               <div className="flex items-center justify-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                 <button
+                  aria-label={t('common.edit')}
                   onClick={() => handleEdit(budget)}
                   className="p-1 rounded text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition-colors"
                 >
                   <Edit className="h-3.5 w-3.5" />
                 </button>
                 <button
+                  aria-label={t('common.delete')}
                   onClick={() => handleDelete(budget._id)}
                   className="p-1 rounded text-gray-400 hover:text-red-600 transition-colors"
                 >
@@ -339,7 +342,7 @@ const Budgets = () => {
           {unbudgeted.length > 0 && (
             <>
               <div className="px-5 py-2.5 bg-gray-50 dark:bg-gray-900/30 border-t border-b border-gray-100 dark:border-gray-800">
-                <span className="text-xs font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wide">
+                <span className="text-[13px] font-medium text-gray-400 dark:text-gray-500">
                   {t('budgets.unbudgeted')}
                 </span>
               </div>
@@ -368,14 +371,14 @@ const Budgets = () => {
       {/* Modal */}
       {showModal &&
         createPortal(
-          <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+          <div className="modal-overlay p-4">
             <div className="modal-content max-w-md w-full">
               <h2 className="text-xl font-semibold text-gray-900 dark:text-gray-100 mb-5">
                 {editingBudget ? t('budgets.editBudget') : t('budgets.newBudget')}
               </h2>
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div>
-                  <label className="block text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-1.5">
+                  <label className="block text-[13px] font-medium text-gray-500 dark:text-gray-400 mb-1.5">
                     {t('budgets.name')}
                   </label>
                   <input
@@ -388,7 +391,7 @@ const Budgets = () => {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-1.5">
+                  <label className="block text-[13px] font-medium text-gray-500 dark:text-gray-400 mb-1.5">
                     {t('budgets.category')}
                   </label>
                   <select
@@ -408,7 +411,7 @@ const Budgets = () => {
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-1.5">
+                    <label className="block text-[13px] font-medium text-gray-500 dark:text-gray-400 mb-1.5">
                       {t('budgets.amount')}
                     </label>
                     <input
@@ -422,7 +425,7 @@ const Budgets = () => {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-1.5">
+                    <label className="block text-[13px] font-medium text-gray-500 dark:text-gray-400 mb-1.5">
                       {t('budgets.period')}
                     </label>
                     <select
@@ -440,7 +443,7 @@ const Budgets = () => {
 
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label className="block text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-1.5">
+                    <label className="block text-[13px] font-medium text-gray-500 dark:text-gray-400 mb-1.5">
                       {t('budgets.startDate')}
                     </label>
                     <input
@@ -452,7 +455,7 @@ const Budgets = () => {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-1.5">
+                    <label className="block text-[13px] font-medium text-gray-500 dark:text-gray-400 mb-1.5">
                       {t('budgets.endDate')} {t('common.optional')}
                     </label>
                     <input
@@ -466,7 +469,7 @@ const Budgets = () => {
 
                 {businesses.length > 0 && (
                   <div>
-                    <label className="block text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-1.5">
+                    <label className="block text-[13px] font-medium text-gray-500 dark:text-gray-400 mb-1.5">
                       {t('budgets.business')} {t('common.optional')}
                     </label>
                     <select
@@ -507,6 +510,7 @@ const Budgets = () => {
                   </button>
                   <button
                     type="button"
+                    data-modal-close
                     onClick={() => {
                       setShowModal(false);
                       setEditingBudget(null);

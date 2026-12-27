@@ -247,7 +247,7 @@ const BankConnections = ({ onSynced }) => {
             Importa movimientos y saldos automáticamente de tus bancos (PSD2)
           </p>
         </div>
-        <button onClick={openConnect} className="btn-primary">
+        <button onClick={openConnect} className="btn-secondary">
           <Plus className="w-4 h-4" /> Conectar banco
         </button>
       </div>
@@ -274,7 +274,7 @@ const BankConnections = ({ onSynced }) => {
                 <Select
                   value={selectedAspsp}
                   onChange={setSelectedAspsp}
-                  placeholder="— Elige un banco —"
+                  placeholder="Elige un banco"
                   options={aspsps.map((a) => ({ value: a.name, label: a.name }))}
                 />
               </div>

@@ -29,6 +29,7 @@ import {
   DEFAULT_SECTION_TIPS,
   DEFAULT_SECTION_VIDEOS,
 } from '../data/portfolioBuilderData';
+import { formatDecimal, numberFormat } from '../utils/format';
 
 const PortfolioBuilder = () => {
   const { t } = useTranslation();
@@ -862,7 +863,7 @@ const PortfolioBuilder = () => {
   // Formatear moneda
   const formatCurrency = (value) => {
     if (value === null || value === undefined || isNaN(value)) return '0,00 €';
-    return new Intl.NumberFormat('es-ES', {
+    return numberFormat({
       style: 'currency',
       currency: 'EUR',
       maximumFractionDigits: 0,
@@ -1076,14 +1077,7 @@ const PortfolioBuilder = () => {
     } else if (section.number === 3) {
       return 'RV';
     } else if (section.number === 4 && subsection) {
-      if (subsection.name === 'Renta Fija Corto Plazo' || subsection.name === 'RF Corto Plazo') {
-        return 'RF Corto';
-      } else if (
-        subsection.name === 'Renta Fija Medio Plazo' ||
-        subsection.name === 'RF Medio Plazo'
-      ) {
-        return 'RF Medio';
-      }
+      return subsection.categoryKey === 'RF corto plazo' ? 'RF Corto' : 'RF Medio';
     } else if (section.number === 5) {
       return 'Alternativos';
     }
@@ -1270,7 +1264,7 @@ const PortfolioBuilder = () => {
     return (
       <div className="space-y-8">
         <div className="mb-2">
-          <h1 className="text-3xl font-semibold text-gray-900 dark:text-gray-100 mb-2 tracking-tight">
+          <h1 className="text-2xl font-semibold text-gray-900 dark:text-gray-100 mb-2 tracking-tight">
             {t('portfolioBuilder.title')}
           </h1>
         </div>
@@ -1317,12 +1311,9 @@ const PortfolioBuilder = () => {
       <div className="mb-2">
         <div className="flex items-start justify-between gap-4 flex-wrap">
           <div>
-            <h1 className="text-3xl font-semibold text-gray-900 dark:text-gray-100 mb-2 tracking-tight">
+            <h1 className="text-2xl font-semibold text-gray-900 dark:text-gray-100 mb-2 tracking-tight">
               {t('portfolioBuilder.title')}
             </h1>
-            <p className="text-gray-600 dark:text-gray-400 tracking-tight">
-              {t('portfolioBuilder.subtitle')}
-            </p>
           </div>
           <div className="mt-1">
             <ToggleChip
@@ -1365,17 +1356,7 @@ const PortfolioBuilder = () => {
             {/* Input del monto total */}
             <div
               className="mb-6 p-4 rounded-lg border"
-              style={
-                isDark
-                  ? {
-                      backgroundColor: `rgba(var(--user-color-600-rgb, 2, 132, 199), 0.1)`,
-                      borderColor: `rgba(var(--user-color-600-rgb, 2, 132, 199), 0.3)`,
-                    }
-                  : {
-                      backgroundColor: 'var(--user-color-50)',
-                      borderColor: 'var(--user-color-200)',
-                    }
-              }
+              style={{ backgroundColor: 'var(--tc-surface-2)', borderColor: 'transparent' }}
             >
               <label className="block text-sm font-medium text-gray-900 dark:text-gray-100 mb-2">
                 {t('portfolioBuilder.calculator.totalAmount')}
@@ -1397,17 +1378,7 @@ const PortfolioBuilder = () => {
             {/* Slider de rentabilidad objetivo */}
             <div
               className="mb-6 p-4 rounded-lg border"
-              style={
-                isDark
-                  ? {
-                      backgroundColor: `rgba(var(--user-color-600-rgb, 2, 132, 199), 0.08)`,
-                      borderColor: `rgba(var(--user-color-600-rgb, 2, 132, 199), 0.25)`,
-                    }
-                  : {
-                      backgroundColor: 'var(--user-color-50)',
-                      borderColor: 'var(--user-color-200)',
-                    }
-              }
+              style={{ backgroundColor: 'var(--tc-surface-2)', borderColor: 'transparent' }}
             >
               <div className="flex items-center justify-between mb-3">
                 <div>
@@ -1424,19 +1395,18 @@ const PortfolioBuilder = () => {
                     isDark ? { color: 'var(--user-color-400)' } : { color: 'var(--user-color-700)' }
                   }
                 >
-                  {allocationValues.totalReturn}
+                  {formatDecimal(currentTotalReturnNum, 1)}%
                 </span>
               </div>
 
-              {/* Track con gradiente de color y slider */}
+              {/* Track y slider */}
               <div className="relative">
-                {/* Gradiente de fondo del track */}
+                {/* Fondo del track */}
                 <div
                   className="absolute top-1/2 left-0 right-0 h-2 rounded-full pointer-events-none"
                   style={{
                     transform: 'translateY(-50%)',
-                    background: 'linear-gradient(to right, #10b981 0%, #f59e0b 50%, #ef4444 100%)',
-                    opacity: 0.35,
+                    background: 'var(--tc-surface-3)',
                   }}
                 />
                 {/* Relleno activo hasta la posición actual */}
@@ -1445,8 +1415,7 @@ const PortfolioBuilder = () => {
                   style={{
                     transform: 'translateY(-50%)',
                     width: `${Math.max(0, Math.min(100, ((currentTotalReturnNum - minExpectedReturn) / (maxExpectedReturn - minExpectedReturn)) * 100))}%`,
-                    background: 'linear-gradient(to right, #10b981 0%, #f59e0b 50%, #ef4444 100%)',
-                    opacity: 0.8,
+                    background: 'var(--user-color-600)',
                   }}
                 />
                 <input
@@ -1468,18 +1437,18 @@ const PortfolioBuilder = () => {
                   return [
                     ...calculatorData.categories.map((cat) => ({
                       value: cat.expectedReturn,
-                      label: `${cat.expectedReturn.toFixed(1)}%`,
+                      label: `${formatDecimal(cat.expectedReturn, 1)}%`,
                       title: `${getCategoryDisplayName(cat.name)}: ${cat.expectedReturn}%`,
                     })),
                     // Marca Cartera1 (equilibrado de referencia)
                     {
                       value: cartera1Return,
-                      label: `${cartera1Return.toFixed(1)}%`,
-                      title: 'Cartera1 — equilibrado',
+                      label: `${formatDecimal(cartera1Return, 1)}%`,
+                      title: 'Cartera1: equilibrado',
                       isCartera1: true,
                     },
                     // Marca extra de referencia
-                    { value: 7, label: '7.0%', title: 'Referencia: 7%' },
+                    { value: 7, label: '7,0%', title: 'Referencia: 7%' },
                   ]
                     .sort((a, b) => a.value - b.value)
                     .map((mark) => {
@@ -1576,9 +1545,9 @@ const PortfolioBuilder = () => {
                         {getCategoryDisplayName(category.name)}
                       </td>
                       <td className="px-4 py-3 text-center text-sm text-gray-900 dark:text-gray-100">
-                        {category.expectedReturn.toFixed(2)}%
+                        {formatDecimal(category.expectedReturn, 2)}%
                       </td>
-                      <td className="px-4 py-3 text-center">
+                      <td className="px-4 py-3 text-center whitespace-nowrap">
                         <input
                           type="number"
                           min="0"
@@ -1590,29 +1559,19 @@ const PortfolioBuilder = () => {
                         <span className="ml-1 text-sm text-gray-600 dark:text-gray-400">%</span>
                       </td>
                       <td className="px-4 py-3 text-center text-sm font-semibold text-gray-900 dark:text-gray-100">
-                        {(category.portfolioReturn * 100).toFixed(2)}%
+                        {formatDecimal(category.portfolioReturn * 100, 2)}%
                       </td>
                       <td className="px-4 py-3 text-right text-sm font-semibold text-gray-900 dark:text-gray-100">
                         {formatCurrency(category.amount)}
                       </td>
-                      <td className="px-4 py-3 text-xs text-gray-600 dark:text-gray-400 italic">
+                      <td className="px-4 py-3 text-xs text-gray-600 dark:text-gray-400">
                         {translateCategoryDescription(category.name) || category.description}
                       </td>
                     </tr>
                   ))}
                   <tr
                     className={`font-semibold ${totalWeightSum > 100 ? 'bg-red-50 dark:bg-red-900/20' : ''}`}
-                    style={
-                      totalWeightSum <= 100
-                        ? isDark
-                          ? {
-                              backgroundColor: `rgba(var(--user-color-600-rgb, 2, 132, 199), 0.1)`,
-                            }
-                          : {
-                              backgroundColor: 'var(--user-color-50)',
-                            }
-                        : {}
-                    }
+                    style={totalWeightSum <= 100 ? { backgroundColor: 'var(--tc-surface-2)' } : {}}
                   >
                     <td className="px-4 py-3 text-sm text-gray-900 dark:text-gray-100" colSpan="3">
                       {t('portfolioBuilder.calculator.total')}
@@ -1624,7 +1583,7 @@ const PortfolioBuilder = () => {
                               : 'text-yellow-600 dark:text-yellow-400'
                           }`}
                         >
-                          ({totalWeightSum.toFixed(1)}%)
+                          ({formatDecimal(totalWeightSum, 1)}%)
                         </span>
                       )}
                     </td>
@@ -1640,7 +1599,7 @@ const PortfolioBuilder = () => {
                             }
                       }
                     >
-                      {allocationValues.totalReturn}
+                      {formatDecimal(currentTotalReturnNum, 1)}%
                     </td>
                     <td className="px-4 py-3 text-right text-sm text-gray-900 dark:text-gray-100"></td>
                     <td className="px-4 py-3">
@@ -1702,7 +1661,7 @@ const PortfolioBuilder = () => {
                       <p className="font-semibold text-gray-900 dark:text-gray-100">
                         {getCategoryDisplayName(category.name)}
                       </p>
-                      <p className="text-xs text-gray-600 dark:text-gray-400 italic mt-0.5">
+                      <p className="text-xs text-gray-600 dark:text-gray-400 mt-0.5">
                         {translateCategoryDescription(category.name) || category.description}
                       </p>
                     </div>
@@ -1716,7 +1675,7 @@ const PortfolioBuilder = () => {
                         {t('portfolioBuilder.calculator.expectedReturn')}
                       </p>
                       <p className="text-sm font-medium text-gray-900 dark:text-gray-100">
-                        {category.expectedReturn.toFixed(2)}%
+                        {formatDecimal(category.expectedReturn, 2)}%
                       </p>
                     </div>
                     <div>
@@ -1724,7 +1683,7 @@ const PortfolioBuilder = () => {
                         {t('portfolioBuilder.calculator.portfolioReturn')}
                       </p>
                       <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">
-                        {(category.portfolioReturn * 100).toFixed(2)}%
+                        {formatDecimal(category.portfolioReturn * 100, 2)}%
                       </p>
                     </div>
                     <div>
@@ -1752,13 +1711,7 @@ const PortfolioBuilder = () => {
                 className={`rounded-lg border border-gray-200 dark:border-gray-700 p-4 ${
                   totalWeightSum > 100 ? 'bg-red-50 dark:bg-red-900/20' : ''
                 }`}
-                style={
-                  totalWeightSum <= 100
-                    ? isDark
-                      ? { backgroundColor: `rgba(var(--user-color-600-rgb, 2, 132, 199), 0.1)` }
-                      : { backgroundColor: 'var(--user-color-50)' }
-                    : {}
-                }
+                style={totalWeightSum <= 100 ? { backgroundColor: 'var(--tc-surface-2)' } : {}}
               >
                 <div className="flex items-center justify-between">
                   <span className="text-sm font-semibold text-gray-900 dark:text-gray-100">
@@ -1771,7 +1724,7 @@ const PortfolioBuilder = () => {
                             : 'text-yellow-600 dark:text-yellow-400'
                         }`}
                       >
-                        ({totalWeightSum.toFixed(1)}%)
+                        ({formatDecimal(totalWeightSum, 1)}%)
                       </span>
                     )}
                   </span>
@@ -1783,7 +1736,7 @@ const PortfolioBuilder = () => {
                         : { color: 'var(--user-color-900)' }
                     }
                   >
-                    {allocationValues.totalReturn}
+                    {formatDecimal(currentTotalReturnNum, 1)}%
                   </span>
                 </div>
                 <div className="flex items-center gap-2 mt-2">
@@ -2088,15 +2041,7 @@ const PortfolioBuilder = () => {
                         <div
                           key={idx}
                           className="flex items-start gap-2 p-3 rounded-lg"
-                          style={
-                            isDark
-                              ? {
-                                  backgroundColor: `rgba(var(--user-color-600-rgb, 2, 132, 199), 0.1)`,
-                                }
-                              : {
-                                  backgroundColor: 'var(--user-color-50)',
-                                }
-                          }
+                          style={{ backgroundColor: 'var(--tc-surface-2)' }}
                         >
                           <Info
                             className="h-5 w-5 flex-shrink-0 mt-0.5"
@@ -2270,16 +2215,14 @@ const PortfolioBuilder = () => {
                                             {item.name}
                                           </h4>
                                           {item.tags?.includes('recomendado') && (
-                                            <span className="px-1.5 py-0.5 rounded-full text-xs font-medium bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-700">
-                                              Recomendado
-                                            </span>
+                                            <span className="tag">Recomendado</span>
                                           )}
                                           {(() => {
                                             const esg = getEsgBadge(item.tags);
                                             return (
                                               esg && (
                                                 <span
-                                                  className={`px-1.5 py-0.5 rounded-full text-xs font-medium ${esg.cls}`}
+                                                  className={`px-1.5 py-0.5 rounded text-xs font-medium ${esg.cls}`}
                                                 >
                                                   {esg.label}
                                                 </span>
@@ -2402,16 +2345,14 @@ const PortfolioBuilder = () => {
                                           {fund.name}
                                         </h4>
                                         {fund.tags?.includes('recomendado') && (
-                                          <span className="px-1.5 py-0.5 rounded-full text-xs font-medium bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-700">
-                                            Recomendado
-                                          </span>
+                                          <span className="tag">Recomendado</span>
                                         )}
                                         {(() => {
                                           const esg = getEsgBadge(fund.tags);
                                           return (
                                             esg && (
                                               <span
-                                                className={`px-1.5 py-0.5 rounded-full text-xs font-medium ${esg.cls}`}
+                                                className={`px-1.5 py-0.5 rounded text-xs font-medium ${esg.cls}`}
                                               >
                                                 {esg.label}
                                               </span>
@@ -2475,7 +2416,7 @@ const PortfolioBuilder = () => {
                     subsection &&
                     esgOnly &&
                     (!subsection.funds || subsection.funds.length === 0) && (
-                      <p className="text-sm text-gray-500 dark:text-gray-400 italic py-2">
+                      <p className="text-sm text-gray-500 dark:text-gray-400 py-2">
                         No hay fondos responsables disponibles en esta categoría.
                       </p>
                     )}
@@ -2533,16 +2474,14 @@ const PortfolioBuilder = () => {
                                           {fund.name || '(Sin nombre)'}
                                         </h4>
                                         {fund.tags?.includes('recomendado') && (
-                                          <span className="px-1.5 py-0.5 rounded-full text-xs font-medium bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-700">
-                                            Recomendado
-                                          </span>
+                                          <span className="tag">Recomendado</span>
                                         )}
                                         {(() => {
                                           const esg = getEsgBadge(fund.tags);
                                           return (
                                             esg && (
                                               <span
-                                                className={`px-1.5 py-0.5 rounded-full text-xs font-medium ${esg.cls}`}
+                                                className={`px-1.5 py-0.5 rounded text-xs font-medium ${esg.cls}`}
                                               >
                                                 {esg.label}
                                               </span>
@@ -2658,7 +2597,7 @@ const PortfolioBuilder = () => {
                     !section.distribution?.length &&
                     esgOnly &&
                     section.funds?.length === 0 && (
-                      <p className="text-sm text-gray-500 dark:text-gray-400 italic py-2">
+                      <p className="text-sm text-gray-500 dark:text-gray-400 py-2">
                         No hay fondos responsables disponibles en esta categoría.
                       </p>
                     )}
@@ -2704,16 +2643,14 @@ const PortfolioBuilder = () => {
                                         {fund.name || '(Sin nombre)'}
                                       </h4>
                                       {fund.tags?.includes('recomendado') && (
-                                        <span className="px-1.5 py-0.5 rounded-full text-xs font-medium bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-700">
-                                          Recomendado
-                                        </span>
+                                        <span className="tag">Recomendado</span>
                                       )}
                                       {(() => {
                                         const esg = getEsgBadge(fund.tags);
                                         return (
                                           esg && (
                                             <span
-                                              className={`px-1.5 py-0.5 rounded-full text-xs font-medium ${esg.cls}`}
+                                              className={`px-1.5 py-0.5 rounded text-xs font-medium ${esg.cls}`}
                                             >
                                               {esg.label}
                                             </span>
@@ -2733,7 +2670,7 @@ const PortfolioBuilder = () => {
                                   {!isManual && pctPerFund > 0 && (
                                     <div className="text-right ml-3 flex-shrink-0">
                                       <p className="font-bold text-gray-900 dark:text-gray-100">
-                                        {pctPerFund.toFixed(1)}%
+                                        {formatDecimal(pctPerFund, 1)}%
                                       </p>
                                       {fundAmount > 0 && (
                                         <p

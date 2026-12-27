@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Plus, Edit, Trash2, Briefcase, ArrowLeft } from 'lucide-react';
+import { Plus, Edit, Trash2, ArrowLeft } from 'lucide-react';
 import api from '../services/api';
 import LoadingSpinner from '../components/LoadingSpinner';
 import { useTranslation } from '../contexts/TranslationContext';
@@ -86,18 +86,18 @@ const Businesses = () => {
         <div className="space-y-4">
           <div className="flex items-center gap-3">
             <button
+              aria-label={t('common.back')}
               onClick={() => selectBusiness(null)}
               className="p-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-500 transition-colors"
             >
               <ArrowLeft className="h-5 w-5" />
             </button>
-            <div
-              className="w-7 h-7 rounded-lg flex items-center justify-center flex-shrink-0"
-              style={{ backgroundColor: `${selectedBusinessData.color}20` }}
-            >
-              <Briefcase className="h-4 w-4" style={{ color: selectedBusinessData.color }} />
-            </div>
-            <h1 className="text-2xl font-bold text-gray-900 dark:text-gray-100">
+            <span
+              aria-hidden="true"
+              className="w-2.5 h-2.5 rounded-sm flex-shrink-0"
+              style={{ backgroundColor: selectedBusinessData.color }}
+            />
+            <h1 className="text-2xl font-semibold text-gray-900 dark:text-gray-100">
               {selectedBusinessData.name}
             </h1>
           </div>
@@ -112,10 +112,9 @@ const Businesses = () => {
     <div className="space-y-6">
       <div className="flex justify-between items-center">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100">
+          <h1 className="text-2xl font-semibold text-gray-900 dark:text-gray-100">
             {t('businesses.title')}
           </h1>
-          <p className="text-gray-600 dark:text-gray-400 mt-1">{t('businesses.subtitle')}</p>
         </div>
         <button
           onClick={() => {
@@ -129,22 +128,21 @@ const Businesses = () => {
         </button>
       </div>
 
-      <div className="card">
+      <div>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {businesses.map((business) => (
             <div
               key={business._id}
-              className="border border-gray-200 dark:border-gray-700 rounded-lg p-6 hover:shadow-lg transition-shadow cursor-pointer"
+              className="card cursor-pointer"
               onClick={() => selectBusiness(business._id)}
             >
               <div className="flex items-start justify-between mb-4">
                 <div className="flex items-center gap-3">
-                  <div
-                    className="w-10 h-10 rounded-lg flex items-center justify-center"
-                    style={{ backgroundColor: `${business.color}20` }}
-                  >
-                    <Briefcase className="h-5 w-5" style={{ color: business.color }} />
-                  </div>
+                  <span
+                    aria-hidden="true"
+                    className="w-2.5 h-2.5 rounded-sm flex-shrink-0"
+                    style={{ backgroundColor: business.color }}
+                  />
                   <div>
                     <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
                       {business.name}
@@ -158,6 +156,7 @@ const Businesses = () => {
                 </div>
                 <div className="flex gap-2">
                   <button
+                    aria-label={t('common.edit')}
                     onClick={(e) => {
                       e.stopPropagation();
                       handleEdit(business);
@@ -169,6 +168,7 @@ const Businesses = () => {
                     <Edit className="h-4 w-4" />
                   </button>
                   <button
+                    aria-label={t('common.delete')}
                     onClick={(e) => {
                       e.stopPropagation();
                       handleDelete(business._id);
@@ -181,7 +181,7 @@ const Businesses = () => {
               </div>
               <div className="flex items-center gap-2">
                 <span
-                  className={`px-2 py-1 rounded-full text-xs font-medium ${
+                  className={`px-2 py-0.5 rounded text-xs font-medium ${
                     business.isActive
                       ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200'
                       : 'bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-200'
@@ -202,7 +202,7 @@ const Businesses = () => {
 
       {showModal &&
         createPortal(
-          <div className="fixed inset-0 bg-black bg-opacity-50 dark:bg-opacity-70 flex items-center justify-center z-50 p-4">
+          <div className="modal-overlay p-4">
             <div className="modal-content max-w-md w-full">
               <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100 mb-4">
                 {editingBusiness ? t('businesses.editBusiness') : t('businesses.newBusiness')}
@@ -271,6 +271,7 @@ const Businesses = () => {
                   </button>
                   <button
                     type="button"
+                    data-modal-close
                     onClick={() => {
                       setShowModal(false);
                       resetForm();

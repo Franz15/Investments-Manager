@@ -292,25 +292,25 @@ const AdminAccess = () => {
         <div className="rounded-2xl border border-gray-200 bg-white shadow-sm dark:border-[#27272a] dark:bg-[#18181b] overflow-hidden">
           {/* Cabecera de columnas — visible en desktop */}
           <div className="hidden md:grid grid-cols-[1fr_100px_80px_80px_110px_110px_70px] gap-x-2 px-5 py-2.5 border-b border-gray-100 dark:border-[#27272a] bg-gray-50 dark:bg-gray-900/40 items-center">
-            <span className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+            <span className="text-[13px] font-medium text-gray-500 dark:text-gray-400">
               {t('adminAccess.usersHeader') || 'Usuario'}
             </span>
-            <span className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400 text-center">
+            <span className="text-[13px] font-medium text-gray-500 dark:text-gray-400 text-center">
               {t('adminAccess.portfolioBuilderLabel') || 'Portfolio'}
             </span>
-            <span className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400 text-center">
+            <span className="text-[13px] font-medium text-gray-500 dark:text-gray-400 text-center">
               {t('adminAccess.financesLabel') || 'Finanzas'}
             </span>
-            <span className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400 text-center">
+            <span className="text-[13px] font-medium text-gray-500 dark:text-gray-400 text-center">
               {t('adminAccess.businessesLabel') || 'Negocios'}
             </span>
-            <span className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400 text-center">
+            <span className="text-[13px] font-medium text-gray-500 dark:text-gray-400 text-center">
               {t('adminAccess.canChangePasswordLabel') || 'Cambio pwd'}
             </span>
-            <span className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400 text-center">
+            <span className="text-[13px] font-medium text-gray-500 dark:text-gray-400 text-center">
               {t('adminAccess.resetPasswordLabel') || 'Resetear'}
             </span>
-            <span className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400 text-center">
+            <span className="text-[13px] font-medium text-gray-500 dark:text-gray-400 text-center">
               {t('adminAccess.deleteLabel') || 'Eliminar'}
             </span>
           </div>
@@ -341,17 +341,17 @@ const AdminAccess = () => {
                         </span>
                       </div>
                       <div className="mt-1.5 flex flex-wrap gap-1.5">
-                        <span className="px-2 py-0.5 rounded-full text-xs bg-gray-100 text-gray-600 dark:bg-[#27272a] dark:text-gray-300">
+                        <span className="tag">
                           {user.role === 'admin'
                             ? t('adminAccess.roleAdmin') || 'admin'
                             : t('adminAccess.roleUser') || 'usuario'}
                         </span>
                         {user.id === 'test-dca' && (
-                          <span className="px-2 py-0.5 rounded-full text-xs bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-300">
+                          <span className="px-2 py-0.5 rounded text-xs bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-300">
                             {t('adminAccess.testAccount') || 'Test'}
                           </span>
                         )}
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs bg-blue-50 text-blue-600 dark:bg-blue-950/40 dark:text-blue-400">
+                        <span className="tag gap-1">
                           <Clock className="w-3 h-3" />
                           {user.lastLogin
                             ? formatTimeAgo(user.lastLogin, t)
@@ -361,7 +361,7 @@ const AdminAccess = () => {
                     </div>
 
                     {isSelf ? (
-                      <div className="col-span-6 text-xs text-gray-400 dark:text-gray-500 text-center italic">
+                      <div className="col-span-6 text-xs text-gray-400 dark:text-gray-500 text-center">
                         {t('adminAccess.mainAdminLabel') ||
                           'Administrador principal (permisos fijos)'}
                       </div>
@@ -405,7 +405,7 @@ const AdminAccess = () => {
                             type="button"
                             onClick={() => handleResetPassword(user)}
                             disabled={resettingUserId === user.id}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-medium transition-colors bg-white dark:bg-[#18181b] border-gray-200 dark:border-[#27272a] text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-[#27272a] disabled:opacity-60 disabled:cursor-not-allowed"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border text-xs font-medium transition-colors bg-white dark:bg-[#18181b] border-gray-200 dark:border-[#27272a] text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-[#27272a] disabled:opacity-60 disabled:cursor-not-allowed"
                           >
                             {resettingUserId === user.id ? (
                               <Loader2 className="w-3 h-3 animate-spin" />
@@ -424,7 +424,7 @@ const AdminAccess = () => {
                                 type="button"
                                 onClick={() => handleDeleteUser(user)}
                                 disabled={deletingUserId === user.id}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-red-500 text-white hover:bg-red-600 disabled:opacity-60 transition-colors"
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-xs font-semibold bg-red-500 text-white hover:bg-red-600 disabled:opacity-60 transition-colors"
                               >
                                 {deletingUserId === user.id ? (
                                   <Loader2 className="w-3 h-3 animate-spin" />
@@ -467,7 +467,7 @@ const AdminAccess = () => {
                           {isSelf ? ' · tú' : ''}
                         </span>
                       </div>
-                      <span className="px-2 py-0.5 rounded-full text-xs bg-gray-100 text-gray-600 dark:bg-[#27272a] dark:text-gray-300">
+                      <span className="tag">
                         {user.role === 'admin'
                           ? t('adminAccess.roleAdmin') || 'admin'
                           : t('adminAccess.roleUser') || 'usuario'}
@@ -513,7 +513,7 @@ const AdminAccess = () => {
                             <button
                               type="button"
                               onClick={() => handleDeleteUser(user)}
-                              className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold bg-red-500 text-white hover:bg-red-600 transition-colors"
+                              className="inline-flex items-center gap-1 px-3 py-1 rounded text-xs font-semibold bg-red-500 text-white hover:bg-red-600 transition-colors"
                             >
                               {t('adminAccess.deleteConfirmButton') || '¿Eliminar?'}
                             </button>
@@ -538,7 +538,7 @@ const AdminAccess = () => {
                       </div>
                     )}
                     {isSelf && (
-                      <p className="text-xs text-gray-400 dark:text-gray-500 italic">
+                      <p className="text-xs text-gray-400 dark:text-gray-500">
                         {t('adminAccess.mainAdminLabel') ||
                           'Administrador principal (permisos fijos)'}
                       </p>

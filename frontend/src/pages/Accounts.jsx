@@ -31,7 +31,7 @@ import api from '../services/api';
 import LoadingSpinner from '../components/LoadingSpinner';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from '../contexts/TranslationContext';
-import { formatPrice } from '../utils/format';
+import { formatPrice, numberFormat, formatDecimal } from '../utils/format';
 import BankConnections from '../components/BankConnections';
 
 const Accounts = () => {
@@ -108,24 +108,18 @@ const Accounts = () => {
       setInvestments(investmentsRes.data);
       setTransactions(transactionsRes.data);
       setAccountsSummary(summaryRes?.data ?? null);
+      setLoading(false);
 
       // Obtener variaciones diarias de todas las inversiones
       const variationsMap = {};
       await Promise.all(
         investmentsRes.data.map(async (inv) => {
           try {
-            // Obtener la variación más reciente (sin limit para obtener todas y luego tomar la última)
             const variationsRes = await api.get(
-              `/investment-history/investment/${inv._id}/daily-variations`
+              `/investment-history/investment/${inv._id}/daily-variations?limit=1`
             );
             if (variationsRes.data && variationsRes.data.length > 0) {
-              // Ordenar por fecha descendente y tomar la más reciente
-              const sorted = variationsRes.data.sort((a, b) => {
-                const dateA = new Date(a.date || a.createdAt);
-                const dateB = new Date(b.date || b.createdAt);
-                return dateB - dateA;
-              });
-              const latest = sorted[0];
+              const latest = variationsRes.data[0];
 
               // Validar que la variación sea razonable (no más del 100% del valor actual)
               const currentValue = inv.isAutomatedPortfolio
@@ -156,8 +150,6 @@ const Accounts = () => {
         })
       );
       setDailyVariations(variationsMap);
-
-      setLoading(false);
     } catch (error) {
       setLoading(false);
     }
@@ -800,16 +792,6 @@ const Accounts = () => {
     return '';
   };
 
-  const getFixedIncomeSubtypeTone = (fixedIncomeSubtype) => {
-    if (fixedIncomeSubtype === 'short') {
-      return 'bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-200';
-    }
-    if (fixedIncomeSubtype === 'medium') {
-      return 'bg-blue-200 text-blue-900 dark:bg-blue-800 dark:text-blue-100';
-    }
-    return '';
-  };
-
   const calculateProfitLoss = (investment) => {
     if (investment.isAutomatedPortfolio) {
       return investment.currentPrice - investment.quantity;
@@ -838,10 +820,9 @@ const Accounts = () => {
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:justify-between sm:items-center">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100">
+          <h1 className="text-2xl font-semibold text-gray-900 dark:text-gray-100">
             {t('accounts.title')}
           </h1>
-          <p className="text-gray-600 dark:text-gray-400 mt-1">{t('accounts.subtitle')}</p>
         </div>
         <button
           onClick={() => {
@@ -875,16 +856,13 @@ const Accounts = () => {
                       <ChevronRight className="h-5 w-5 text-gray-800 dark:text-[#e5e5e5]" />
                     )}
                   </button>
-                  <div
-                    className="p-2 rounded-full"
-                    style={{
-                      backgroundColor: `${account.color || '#3b82f6'}18`,
-                    }}
-                  >
-                    <CreditCard className="h-5 w-5" style={{ color: account.color || '#3b82f6' }} />
-                  </div>
+                  <span
+                    aria-hidden="true"
+                    className="w-2.5 h-2.5 rounded-sm flex-shrink-0"
+                    style={{ backgroundColor: account.color || '#3b82f6' }}
+                  />
                   <div className="ml-3 flex-1 min-w-0">
-                    <h3 className="font-semibold text-gray-900 dark:text-gray-100 truncate">
+                    <h3 className="font-semibold text-gray-900 dark:text-gray-100 break-words sm:truncate">
                       {account.name}
                     </h3>
                     <p className="text-sm text-gray-500 dark:text-gray-400 truncate">
@@ -896,7 +874,7 @@ const Accounts = () => {
                       {t('accounts.totalBalance')}
                     </p>
                     <p className="text-xl font-bold text-gray-900 dark:text-gray-100">
-                      {new Intl.NumberFormat('es-ES', {
+                      {numberFormat({
                         style: 'currency',
                         currency: account.currency,
                       }).format(totalBalance)}
@@ -914,8 +892,8 @@ const Accounts = () => {
                             className={`text-xs mt-1 font-semibold ${profitLoss >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}
                           >
                             {profitLoss >= 0 ? '+' : ''}
-                            {profitLossPercent.toFixed(2)}% ({profitLoss >= 0 ? '+' : ''}
-                            {new Intl.NumberFormat('es-ES', {
+                            {formatDecimal(profitLossPercent, 2)}% ({profitLoss >= 0 ? '+' : ''}
+                            {numberFormat({
                               style: 'currency',
                               currency: account.currency,
                             }).format(profitLoss)}
@@ -940,14 +918,16 @@ const Accounts = () => {
                     {t('accounts.newSubAccount')}
                   </button>
                   <button
+                    aria-label={t('common.edit')}
                     onClick={() => handleEditAccount(account)}
                     className="px-3 py-2 btn-secondary"
                   >
                     <Pencil className="h-4 w-4" />
                   </button>
                   <button
+                    aria-label={t('common.delete')}
                     onClick={() => setConfirmDeleteAccount(account)}
-                    className="px-3 py-2 bg-red-100 dark:bg-red-900 text-red-700 dark:text-red-300 rounded-lg hover:bg-red-200 dark:hover:bg-red-800 transition-colors"
+                    className="btn-icon btn-icon-danger"
                   >
                     <Trash2 className="h-4 w-4" />
                   </button>
@@ -980,7 +960,7 @@ const Accounts = () => {
                         return (
                           <div
                             key={subAccount._id}
-                            className="bg-gray-50 dark:bg-[#2c2c2e]/50 rounded-lg border border-gray-200/50 dark:border-[#404040]/50"
+                            className="bg-gray-50 dark:bg-gray-800/60 rounded-lg border border-gray-200/50 dark:border-[#404040]/50"
                           >
                             <div className="flex items-center justify-between p-3">
                               <div className="flex items-center flex-1">
@@ -1009,8 +989,11 @@ const Accounts = () => {
                                     {subAccount.type === 'investment' &&
                                       subAccountInvestments.length > 0 && (
                                         <span className="ml-2">
-                                          ({subAccountInvestments.length} inversión
-                                          {subAccountInvestments.length !== 1 ? 'es' : ''})
+                                          ({subAccountInvestments.length}{' '}
+                                          {subAccountInvestments.length === 1
+                                            ? 'inversión'
+                                            : 'inversiones'}
+                                          )
                                         </span>
                                       )}
                                   </p>
@@ -1019,7 +1002,7 @@ const Accounts = () => {
                                   {subAccount.type === 'investment' ? (
                                     <div>
                                       <p className="text-lg font-bold text-gray-900 dark:text-gray-100">
-                                        {new Intl.NumberFormat('es-ES', {
+                                        {numberFormat({
                                           style: 'currency',
                                           currency: subAccount.currency,
                                         }).format(totalValue)}
@@ -1041,9 +1024,9 @@ const Accounts = () => {
                                                 className={`text-xs mt-1 font-semibold ${profitLoss >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}
                                               >
                                                 {profitLoss >= 0 ? '+' : ''}
-                                                {profitLossPercent.toFixed(2)}% (
+                                                {formatDecimal(profitLossPercent, 2)}% (
                                                 {profitLoss >= 0 ? '+' : ''}
-                                                {new Intl.NumberFormat('es-ES', {
+                                                {numberFormat({
                                                   style: 'currency',
                                                   currency: subAccount.currency,
                                                 }).format(profitLoss)}
@@ -1057,7 +1040,7 @@ const Accounts = () => {
                                     </div>
                                   ) : (
                                     <p className="text-lg font-bold text-gray-900 dark:text-gray-100">
-                                      {new Intl.NumberFormat('es-ES', {
+                                      {numberFormat({
                                         style: 'currency',
                                         currency: subAccount.currency,
                                       }).format(subAccount.balance)}
@@ -1067,14 +1050,16 @@ const Accounts = () => {
                               </div>
                               <div className="flex gap-2">
                                 <button
+                                  aria-label={t('common.edit')}
                                   onClick={() => handleEditSubAccount(subAccount)}
                                   className="px-3 py-2 btn-secondary"
                                 >
                                   <Pencil className="h-4 w-4" />
                                 </button>
                                 <button
+                                  aria-label={t('common.delete')}
                                   onClick={() => setConfirmDeleteSubAccount(subAccount)}
-                                  className="px-3 py-2 bg-red-100 dark:bg-red-900 text-red-700 dark:text-red-300 rounded-lg hover:bg-red-200 dark:hover:bg-red-800 transition-colors"
+                                  className="btn-icon btn-icon-danger"
                                 >
                                   <Trash2 className="h-4 w-4" />
                                 </button>
@@ -1113,10 +1098,10 @@ const Accounts = () => {
                                       return (
                                         <div
                                           key={investment._id}
-                                          className="bg-gray-50 dark:bg-[#2c2c2e]/50 rounded-lg border border-gray-200/50 dark:border-[#404040]/50"
+                                          className="bg-gray-50 dark:bg-gray-800/60 rounded-lg border border-gray-200/50 dark:border-[#404040]/50"
                                         >
                                           <div
-                                            className="bg-gray-50 dark:bg-[#2c2c2e]/50 rounded p-4 cursor-pointer hover:bg-gray-100 dark:hover:bg-[#404040]/50 transition-colors"
+                                            className="bg-gray-50 dark:bg-gray-800/60 rounded p-4 cursor-pointer hover:bg-gray-100 dark:hover:bg-[#404040]/50 transition-colors"
                                             onClick={(e) => {
                                               // Evitar que se active cuando se hace clic en el botón de colapsar
                                               if (
@@ -1148,37 +1133,6 @@ const Accounts = () => {
                                                     <ChevronRight className="h-4 w-4 text-gray-800 dark:text-[#e5e5e5]" />
                                                   )}
                                                 </button>
-                                                <div
-                                                  className="p-2 rounded-full mr-3"
-                                                  style={{
-                                                    backgroundColor: 'var(--user-color-100)',
-                                                    color: 'var(--user-color-600)',
-                                                  }}
-                                                >
-                                                  {investment.isAutomatedPortfolio ||
-                                                  investment.type === 'automated_portfolio' ? (
-                                                    <Bot
-                                                      className="h-4 w-4"
-                                                      style={{
-                                                        color: 'var(--user-color-600)',
-                                                      }}
-                                                    />
-                                                  ) : investment.type === 'crypto' ? (
-                                                    <Bitcoin
-                                                      className="h-4 w-4"
-                                                      style={{
-                                                        color: 'var(--user-color-600)',
-                                                      }}
-                                                    />
-                                                  ) : (
-                                                    <TrendingUp
-                                                      className="h-4 w-4"
-                                                      style={{
-                                                        color: 'var(--user-color-600)',
-                                                      }}
-                                                    />
-                                                  )}
-                                                </div>
                                                 <div className="flex-1">
                                                   <p className="font-medium text-gray-900 dark:text-gray-100">
                                                     {investment.name}
@@ -1197,7 +1151,7 @@ const Accounts = () => {
                                               </div>
                                               <div className="text-right">
                                                 <p className="font-semibold text-gray-900 dark:text-gray-100">
-                                                  {new Intl.NumberFormat('es-ES', {
+                                                  {numberFormat({
                                                     style: 'currency',
                                                     currency: investment.currency,
                                                   }).format(investmentValue)}
@@ -1206,12 +1160,12 @@ const Accounts = () => {
                                                   className={`text-xs ${profitLoss >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}
                                                 >
                                                   {profitLoss >= 0 ? '+' : ''}
-                                                  {new Intl.NumberFormat('es-ES', {
+                                                  {numberFormat({
                                                     style: 'currency',
                                                     currency: investment.currency,
                                                   }).format(profitLoss)}{' '}
                                                   ({profitLossPercent >= 0 ? '+' : ''}
-                                                  {profitLossPercent.toFixed(2)}
+                                                  {formatDecimal(profitLossPercent, 2)}
                                                   %)
                                                 </p>
                                               </div>
@@ -1221,7 +1175,7 @@ const Accounts = () => {
                                           {isInvestmentExpanded && (
                                             <div className="px-3 pb-3 border-t border-gray-200 dark:border-gray-600">
                                               <div
-                                                className="mt-2 p-3 bg-gray-50 dark:bg-[#2c2c2e]/50 rounded-lg cursor-pointer hover:bg-gray-100 dark:hover:bg-[#404040]/50 transition-colors"
+                                                className="mt-2 p-3 bg-gray-50 dark:bg-gray-800/60 rounded-lg cursor-pointer hover:bg-gray-100 dark:hover:bg-[#404040]/50 transition-colors"
                                                 onClick={async (e) => {
                                                   // Evitar que se active cuando se hace clic en botones o inputs
                                                   if (
@@ -1443,7 +1397,7 @@ const Accounts = () => {
                                                   : transaction.type === 'expense'
                                                     ? '-'
                                                     : '↔'}
-                                                {new Intl.NumberFormat('es-ES', {
+                                                {numberFormat({
                                                   style: 'currency',
                                                   currency: transaction.currency,
                                                   minimumFractionDigits: 0,
@@ -1488,7 +1442,7 @@ const Accounts = () => {
                         return (
                           <div
                             key={investment._id}
-                            className="bg-gray-50 dark:bg-[#2c2c2e]/50 rounded-lg border border-gray-200/50 dark:border-[#404040]/50"
+                            className="bg-gray-50 dark:bg-gray-800/60 rounded-lg border border-gray-200/50 dark:border-[#404040]/50"
                           >
                             <div
                               className="flex items-center justify-between p-3 cursor-pointer hover:bg-gray-100 dark:hover:bg-[#404040]/50 transition-colors"
@@ -1557,7 +1511,7 @@ const Accounts = () => {
                                 </div>
                                 <div className="text-right mr-4">
                                   <p className="text-lg font-bold text-gray-900 dark:text-gray-100">
-                                    {new Intl.NumberFormat('es-ES', {
+                                    {numberFormat({
                                       style: 'currency',
                                       currency: investment.currency,
                                     }).format(investmentValue)}
@@ -1566,12 +1520,12 @@ const Accounts = () => {
                                     className={`text-xs ${profitLoss >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}
                                   >
                                     {profitLoss >= 0 ? '+' : ''}
-                                    {new Intl.NumberFormat('es-ES', {
+                                    {numberFormat({
                                       style: 'currency',
                                       currency: investment.currency,
                                     }).format(profitLoss)}{' '}
                                     ({profitLossPercent >= 0 ? '+' : ''}
-                                    {profitLossPercent.toFixed(2)}%)
+                                    {formatDecimal(profitLossPercent, 2)}%)
                                   </p>
                                 </div>
                               </div>
@@ -1580,7 +1534,7 @@ const Accounts = () => {
                             {isInvestmentExpanded && (
                               <div className="px-3 pb-3 border-t border-gray-200 dark:border-gray-600">
                                 <div
-                                  className="mt-2 p-3 bg-gray-50 dark:bg-[#2c2c2e]/50 rounded-lg cursor-pointer hover:bg-gray-100 dark:hover:bg-[#404040]/50 transition-colors"
+                                  className="mt-2 p-3 bg-gray-50 dark:bg-gray-800/60 rounded-lg cursor-pointer hover:bg-gray-100 dark:hover:bg-[#404040]/50 transition-colors"
                                   onClick={async (e) => {
                                     // Evitar que se active cuando se hace clic en botones o inputs
                                     if (
@@ -1689,7 +1643,7 @@ const Accounts = () => {
       {/* Conexiones bancarias (Enable Banking) */}
       <BankConnections onSynced={fetchData} />
 
-      {/* Modal para Cuenta Principal */}
+      {/* Modal para Cuenta principal */}
       {showAccountModal &&
         createPortal(
           <div
@@ -1704,6 +1658,7 @@ const Accounts = () => {
                     : t('accounts.modals.newAccount')}
                 </h2>
                 <button
+                  data-modal-close
                   onClick={() => {
                     setShowAccountModal(false);
                     resetAccountForm();
@@ -1916,6 +1871,7 @@ const Accounts = () => {
                     : t('accounts.modals.newSubAccount')}
                 </h2>
                 <button
+                  data-modal-close
                   onClick={() => {
                     setShowSubAccountModal(false);
                     resetSubAccountForm();
@@ -2131,7 +2087,7 @@ const Accounts = () => {
                 {/* Columna izquierda */}
                 <div className="space-y-4 overflow-y-auto pr-2 h-full">
                   {/* Información básica */}
-                  <div className="bg-gray-50 dark:bg-[#2c2c2e]/50 rounded p-4">
+                  <div className="bg-gray-50 dark:bg-gray-800/60 rounded p-4">
                     <h3 className="font-semibold text-gray-900 dark:text-gray-100 mb-3">
                       {t('investments.detail.basicInfo')}
                     </h3>
@@ -2184,17 +2140,13 @@ const Accounts = () => {
                           <div className="mt-1 flex items-center gap-2 flex-wrap">
                             {detailInvestment.assetClass === 'fixed_income' && (
                               <>
-                                <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-blue-100 dark:bg-blue-900 text-blue-800 dark:text-blue-200">
+                                <span className="tag tag-fixed">
                                   {t('investments.assetClassLabels.fixedIncome')}
                                 </span>
                                 {getFixedIncomeSubtypeLabel(
                                   detailInvestment.fixedIncomeSubtype
                                 ) && (
-                                  <span
-                                    className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${getFixedIncomeSubtypeTone(
-                                      detailInvestment.fixedIncomeSubtype
-                                    )}`}
-                                  >
+                                  <span className="tag">
                                     {getFixedIncomeSubtypeLabel(
                                       detailInvestment.fixedIncomeSubtype
                                     )}
@@ -2203,13 +2155,13 @@ const Accounts = () => {
                               </>
                             )}
                             {detailInvestment.assetClass === 'variable_income' && (
-                              <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-green-100 dark:bg-green-900 text-green-800 dark:text-green-200">
+                              <span className="tag tag-variable">
                                 {t('investments.assetClassLabels.variableIncome')}
                               </span>
                             )}
                             {detailInvestment.assetClass === 'mixed' && (
                               <>
-                                <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-purple-100 dark:bg-purple-900 text-purple-800 dark:text-purple-200">
+                                <span className="tag">
                                   {t('investments.assetClassLabels.mixed')}
                                 </span>
                                 <span className="text-xs text-gray-600 dark:text-gray-400">
@@ -2221,7 +2173,7 @@ const Accounts = () => {
                               </>
                             )}
                             {detailInvestment.isAlternative && (
-                              <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-amber-100 dark:bg-amber-900 text-amber-800 dark:text-amber-200">
+                              <span className="tag tag-alternative">
                                 {t('investments.assetClassLabels.alternative')}
                               </span>
                             )}
@@ -2230,16 +2182,14 @@ const Accounts = () => {
                       )}
                       {detailInvestment.isAutomatedPortfolio && (
                         <div className="col-span-2">
-                          <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-indigo-100 dark:bg-indigo-900 text-indigo-800 dark:text-indigo-200">
-                            {t('accounts.modals.automatedPortfolio')}
-                          </span>
+                          <span className="tag">{t('accounts.modals.automatedPortfolio')}</span>
                         </div>
                       )}
                     </div>
                   </div>
 
                   {/* Información financiera */}
-                  <div className="bg-gray-50 dark:bg-[#2c2c2e]/50 rounded p-4">
+                  <div className="bg-gray-50 dark:bg-gray-800/60 rounded p-4">
                     <h3 className="font-semibold text-gray-900 dark:text-gray-100 mb-3">
                       {t('investments.detail.financialInfo')}
                     </h3>
@@ -2251,7 +2201,7 @@ const Accounts = () => {
                               {t('investments.detail.amountInvested')}
                             </span>
                             <span className="font-medium text-gray-900 dark:text-gray-100">
-                              {new Intl.NumberFormat('es-ES', {
+                              {numberFormat({
                                 style: 'currency',
                                 currency: detailInvestment.currency,
                               }).format(detailInvestment.quantity)}
@@ -2324,7 +2274,7 @@ const Accounts = () => {
                               {t('investments.detail.totalValueLabel')}
                             </span>
                             <span className="font-bold text-gray-900 dark:text-gray-100">
-                              {new Intl.NumberFormat('es-ES', {
+                              {numberFormat({
                                 style: 'currency',
                                 currency: detailInvestment.currency,
                               }).format(detailInvestment.quantity * detailInvestment.currentPrice)}
@@ -2348,12 +2298,12 @@ const Accounts = () => {
                           ) : (
                             <TrendingDown className="h-4 w-4 mr-1" />
                           )}
-                          {new Intl.NumberFormat('es-ES', {
+                          {numberFormat({
                             style: 'currency',
                             currency: detailInvestment.currency,
                           }).format(calculateProfitLoss(detailInvestment))}
                           <span className="ml-2">
-                            ({calculateProfitLossPercentage(detailInvestment).toFixed(2)}
+                            ({formatDecimal(calculateProfitLossPercentage(detailInvestment), 2)}
                             %)
                           </span>
                         </span>
@@ -2362,7 +2312,7 @@ const Accounts = () => {
                   </div>
 
                   {/* Fechas */}
-                  <div className="bg-gray-50 dark:bg-[#2c2c2e]/50 rounded p-4">
+                  <div className="bg-gray-50 dark:bg-gray-800/60 rounded p-4">
                     <h3 className="font-semibold text-gray-900 dark:text-gray-100 mb-3">
                       {t('investments.detail.dates')}
                     </h3>
@@ -2403,7 +2353,7 @@ const Accounts = () => {
                   {/* Configuración - Solo mostrar si se puede activar/desactivar actualización automática */}
                   {(detailInvestment.symbol || detailInvestment.isin) &&
                     !detailInvestment.isAutomatedPortfolio && (
-                      <div className="bg-gray-50 dark:bg-[#2c2c2e]/50 rounded p-4">
+                      <div className="bg-gray-50 dark:bg-gray-800/60 rounded p-4">
                         <h3 className="font-semibold text-gray-900 dark:text-gray-100 mb-3">
                           {t('investments.detail.configuration')}
                         </h3>
@@ -2445,7 +2395,7 @@ const Accounts = () => {
 
                   {/* Notas */}
                   {detailInvestment.notes && (
-                    <div className="bg-gray-50 dark:bg-[#2c2c2e]/50 rounded p-4">
+                    <div className="bg-gray-50 dark:bg-gray-800/60 rounded p-4">
                       <h3 className="font-semibold text-gray-900 dark:text-gray-100 mb-2">
                         {t('investments.detail.notes')}
                       </h3>
@@ -2459,9 +2409,9 @@ const Accounts = () => {
                 {/* Columna derecha */}
                 <div className="flex flex-col gap-4 overflow-y-auto pl-2 h-full">
                   {/* Gráfica de evolución del valor */}
-                  <div className="bg-gray-50 dark:bg-[#2c2c2e]/50 rounded p-4">
+                  <div className="bg-gray-50 dark:bg-gray-800/60 rounded p-4">
                     <h3 className="font-semibold text-gray-900 dark:text-gray-100 mb-3">
-                      Evolución del Valor
+                      Evolución del valor
                     </h3>
                     {detailInvestmentHistory.length > 0 ? (
                       <div style={{ height: '290px' }}>
@@ -2493,7 +2443,7 @@ const Accounts = () => {
                               stroke="#6b7280"
                               className="dark:stroke-gray-400"
                               tickFormatter={(value) => {
-                                return new Intl.NumberFormat('es-ES', {
+                                return numberFormat({
                                   style: 'currency',
                                   currency: detailInvestment.currency,
                                   notation: 'compact',
@@ -2508,7 +2458,7 @@ const Accounts = () => {
                                 const data = payload[0]?.payload;
                                 const totalValue = data?.value || 0;
 
-                                const formattedValue = new Intl.NumberFormat('es-ES', {
+                                const formattedValue = numberFormat({
                                   style: 'currency',
                                   currency: detailInvestment.currency,
                                 }).format(totalValue);
@@ -2536,7 +2486,7 @@ const Accounts = () => {
                               type="monotone"
                               dataKey="value"
                               stroke="#0ea5e9"
-                              name="Valor Total"
+                              name="Valor total"
                               strokeWidth={2}
                               dot={false}
                               activeDot={{ r: 5 }}
@@ -2555,9 +2505,9 @@ const Accounts = () => {
                   </div>
 
                   {/* Gráfica de variación diaria */}
-                  <div className="bg-gray-50 dark:bg-[#2c2c2e]/50 rounded p-4">
+                  <div className="bg-gray-50 dark:bg-gray-800/60 rounded p-4">
                     <h3 className="font-semibold text-gray-900 dark:text-gray-100 mb-3">
-                      Variación Diaria
+                      Variación diaria
                     </h3>
                     {detailDailyVariations.length > 0 ? (
                       <div style={{ height: '290px' }}>
@@ -2601,7 +2551,7 @@ const Accounts = () => {
                               stroke="#6b7280"
                               className="dark:stroke-gray-400"
                               tickFormatter={(value) => {
-                                return new Intl.NumberFormat('es-ES', {
+                                return numberFormat({
                                   style: 'currency',
                                   currency: detailInvestment.currency,
                                   notation: 'compact',
@@ -2620,7 +2570,7 @@ const Accounts = () => {
                                     : 0;
                                 const dailyChangePercent = data?.dailyChangePercent;
 
-                                const formattedChange = new Intl.NumberFormat('es-ES', {
+                                const formattedChange = numberFormat({
                                   style: 'currency',
                                   currency: detailInvestment.currency,
                                 }).format(Math.abs(dailyChange));
@@ -2665,7 +2615,7 @@ const Accounts = () => {
                                             }`}
                                           >
                                             {dailyChangePercent > 0 ? '+' : ''}
-                                            {dailyChangePercent.toFixed(2)}%
+                                            {formatDecimal(dailyChangePercent, 2)}%
                                           </span>
                                         </div>
                                       ) : (
@@ -2743,7 +2693,7 @@ const Accounts = () => {
         selectedTransaction &&
         createPortal(
           <div
-            className="fixed inset-0 bg-black bg-opacity-50 dark:bg-opacity-70 flex items-center justify-center z-50 p-4"
+            className="modal-overlay p-4"
             onClick={() => {
               if (!editingTransaction) {
                 setShowTransactionDetailModal(false);
@@ -2756,8 +2706,8 @@ const Accounts = () => {
               <div className="flex justify-between items-center mb-4">
                 <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100">
                   {editingTransaction
-                    ? t('transactions.editTransaction') || 'Editar Transacción'
-                    : t('transactions.details') || 'Detalle de Transacción'}
+                    ? t('transactions.editTransaction') || 'Editar transacción'
+                    : t('transactions.details') || 'Detalle de transacción'}
                 </h2>
                 {!editingTransaction && (
                   <button
@@ -2935,7 +2885,7 @@ const Accounts = () => {
                           : selectedTransaction.type === 'expense'
                             ? '-'
                             : '↔'}
-                        {new Intl.NumberFormat('es-ES', {
+                        {numberFormat({
                           style: 'currency',
                           currency: selectedTransaction.currency,
                         }).format(selectedTransaction.amount)}
@@ -3067,19 +3017,13 @@ const Accounts = () => {
       {confirmDeleteAccount &&
         createPortal(
           <div
-            className="fixed inset-0 bg-black/50 dark:bg-black/70 flex items-center justify-center"
+            className="modal-overlay"
             style={{ zIndex: 10000 }}
             onClick={() => setConfirmDeleteAccount(null)}
           >
             <div className="modal-content max-w-sm w-full" onClick={(e) => e.stopPropagation()}>
               {/* Header */}
               <div className="flex items-center gap-3 mb-4">
-                <div
-                  className="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0"
-                  style={{ backgroundColor: `${confirmDeleteAccount.color || '#3b82f6'}20` }}
-                >
-                  <Trash2 className="h-5 w-5 text-red-500" />
-                </div>
                 <div>
                   <h3 className="text-base font-semibold text-gray-900 dark:text-gray-100">
                     ¿Eliminar cuenta?
@@ -3123,16 +3067,13 @@ const Accounts = () => {
       {confirmDeleteSubAccount &&
         createPortal(
           <div
-            className="fixed inset-0 bg-black/50 dark:bg-black/70 flex items-center justify-center"
+            className="modal-overlay"
             style={{ zIndex: 10000 }}
             onClick={() => setConfirmDeleteSubAccount(null)}
           >
             <div className="modal-content max-w-sm w-full" onClick={(e) => e.stopPropagation()}>
               {/* Header */}
               <div className="flex items-center gap-3 mb-4">
-                <div className="w-10 h-10 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center flex-shrink-0">
-                  <Trash2 className="h-5 w-5 text-red-500" />
-                </div>
                 <div>
                   <h3 className="text-base font-semibold text-gray-900 dark:text-gray-100">
                     ¿Eliminar subcuenta?

@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import api from '../services/api';
 import { useTranslation } from '../contexts/TranslationContext';
+import { numberFormat } from '../utils/format';
 
 const FREQUENCIES = ['daily', 'weekly', 'biweekly', 'monthly', 'bimonthly', 'quarterly', 'yearly'];
 
@@ -31,7 +32,7 @@ const emptyForm = {
 };
 
 function fmt(amount, currency = 'EUR') {
-  return new Intl.NumberFormat('es-ES', { style: 'currency', currency }).format(amount);
+  return numberFormat({ style: 'currency', currency }).format(amount);
 }
 
 function frequencyLabel(freq, t) {
@@ -183,7 +184,7 @@ export default function RecurringTransactionsModal({ isOpen, onClose }) {
   if (!isOpen) return null;
 
   const modal = (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/50 py-8 px-4">
+    <div className="modal-overlay !items-start flex justify-center overflow-y-auto bg-black/50 py-8 px-4">
       <div className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl w-full max-w-3xl">
         {/* Header */}
         <div className="flex items-center justify-between p-6 border-b border-gray-200 dark:border-gray-700">
@@ -207,6 +208,8 @@ export default function RecurringTransactionsModal({ isOpen, onClose }) {
               </button>
             )}
             <button
+              aria-label={t('common.close')}
+              data-modal-close
               onClick={onClose}
               className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg"
             >
@@ -460,7 +463,7 @@ export default function RecurringTransactionsModal({ isOpen, onClose }) {
                         <span className="font-semibold text-gray-900 dark:text-gray-100 truncate">
                           {item.name}
                         </span>
-                        <span className="text-xs text-gray-500 dark:text-gray-400 bg-gray-100 dark:bg-gray-700 px-2 py-0.5 rounded-full flex-shrink-0">
+                        <span className="text-xs text-gray-500 dark:text-gray-400 bg-gray-100 dark:bg-gray-700 px-2 py-0.5 rounded flex-shrink-0">
                           {frequencyLabel(item.frequency, t)}
                         </span>
                       </div>
@@ -523,6 +526,7 @@ export default function RecurringTransactionsModal({ isOpen, onClose }) {
 
                       {/* Editar */}
                       <button
+                        aria-label={t('common.edit')}
                         onClick={() => openEdit(item)}
                         className="p-1.5 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg"
                       >
@@ -531,6 +535,7 @@ export default function RecurringTransactionsModal({ isOpen, onClose }) {
 
                       {/* Eliminar */}
                       <button
+                        aria-label={t('common.delete')}
                         onClick={() => handleDelete(item._id)}
                         className="p-1.5 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg"
                       >

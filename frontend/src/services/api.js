@@ -62,6 +62,10 @@ api.interceptors.response.use(
         window.location.href = '/login';
       }
     }
+    // Las páginas tragan el error de carga: sin este aviso un fallo parece "no hay datos"
+    if (error.config?.method === 'get' && !(status < 500)) {
+      window.dispatchEvent(new Event('api:load-error'));
+    }
     return Promise.reject(error);
   }
 );
