@@ -2,7 +2,10 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from '../contexts/TranslationContext';
 import { useTheme } from '../contexts/ThemeContext';
 import { useUser } from '../contexts/UserContext';
+import ContributionSplit from '../components/ContributionSplit';
 import LoadingSpinner from '../components/LoadingSpinner';
+import PortfolioComparison from '../components/PortfolioComparison';
+import PortfolioSwitcher from '../components/PortfolioSwitcher';
 import ToggleChip from '../components/ToggleChip';
 import api from '../services/api';
 import {
@@ -31,6 +34,14 @@ import {
   DEFAULT_SECTION_VIDEOS,
 } from '../data/portfolioBuilderData';
 import { formatDecimal, numberFormat } from '../utils/format';
+import {
+  PLAN_CATEGORY,
+  hasUnsavedChanges,
+  indexFundCategories,
+  parseAllocation,
+  resolveHolding,
+  sumHoldings,
+} from '../utils/portfolioPlan';
 
 const PortfolioBuilder = () => {
   const { t } = useTranslation();
@@ -41,6 +52,8 @@ const PortfolioBuilder = () => {
   const [error, setError] = useState(null);
   const [forbidden, setForbidden] = useState(false);
   const [config, setConfig] = useState(null);
+  const [investments, setInvestments] = useState(null); // null mientras cargan
+  const [investmentsError, setInvestmentsError] = useState(false);
   const [expandedSections, setExpandedSections] = useState(new Set(['calculator']));
   const [expandedVideos, setExpandedVideos] = useState(new Set());
   const [isMobile, setIsMobile] = useState(
@@ -331,6 +344,14 @@ const PortfolioBuilder = () => {
     };
   };
 
+  const showAllocation = (allocation) => {
+    const { totalAmount, categories } = parseAllocation(allocation);
+    setCalculatorData((prev) => ({
+      totalAmount,
+      categories: categories.length > 0 ? categories : prev.categories,
+    }));
+  };
+
   const loadConfig = () => {
     setLoading(true);
     setError(null);
@@ -342,21 +363,7 @@ const PortfolioBuilder = () => {
         configRef.current = config;
         setConfig(config);
 
-        const allocation = config.allocation || DEFAULT_PORTFOLIO_ALLOCATION;
-        const totalAmount = allocation.totalAmountCalculated ?? 120000;
-        const categories = (allocation.categories || []).map((cat) => ({
-          name: cat.name,
-          expectedReturn: cat.expectedReturn
-            ? parseFloat(String(cat.expectedReturn).replace('%', ''))
-            : 0,
-          weight: cat.weight ? parseFloat(String(cat.weight).replace('%', '')) : 0,
-          description: cat.description || '',
-        }));
-
-        setCalculatorData((prev) => ({
-          totalAmount,
-          categories: categories.length > 0 ? categories : prev.categories,
-        }));
+        showAllocation(config.allocation || DEFAULT_PORTFOLIO_ALLOCATION);
       })
       .catch((err) => {
         console.error('Error cargando config Portfolio Builder:', err);
@@ -380,6 +387,10 @@ const PortfolioBuilder = () => {
 
   useEffect(() => {
     loadConfig();
+    api
+      .get('/portfolio-builder/holdings')
+      .then((res) => setInvestments(res.data))
+      .catch(() => setInvestmentsError(true));
   }, []);
 
   const updateConfig = (patch) => {
@@ -394,6 +405,7 @@ const PortfolioBuilder = () => {
       try {
         await action();
         setActionError(null);
+        return true;
       } catch (err) {
         console.error('Error guardando en Portfolio Builder:', err);
         onError?.();
@@ -401,6 +413,7 @@ const PortfolioBuilder = () => {
           key,
           text: err.response?.data?.message || 'No se ha podido guardar el cambio',
         });
+        return false;
       }
     });
     return queueRef.current;
@@ -414,6 +427,46 @@ const PortfolioBuilder = () => {
       () => updateConfig({ esgOnly: !value })
     );
   };
+
+  const linkInvestment = (investment, link) =>
+    persist('link', async () => {
+      await api.put(`/portfolio-builder/holdings/${investment._id}/link`, { link });
+      updateConfig({
+        investmentLinks: { ...configRef.current.investmentLinks, [investment._id]: link },
+      });
+    });
+
+  // Crear, abrir, renombrar y borrar carteras. Devuelven si ha ido bien
+  const changePortfolios = (request) =>
+    persist('portfolios', async () => {
+      const { data } = await request();
+      updateConfig(data);
+    });
+
+  const createPortfolio = (name) =>
+    changePortfolios(async () => {
+      const res = await api.post('/portfolio-builder/portfolios', {
+        name,
+        allocation: buildAllocation(),
+      });
+      showAllocation(res.data.allocation);
+      return res;
+    });
+
+  const openPortfolio = async (name, { save }) => {
+    if (save && !(await savePortfolioConfig())) return false;
+    return changePortfolios(async () => {
+      const res = await api.post('/portfolio-builder/portfolios/open', { name });
+      showAllocation(res.data.allocation);
+      return res;
+    });
+  };
+
+  const renamePortfolio = (name) =>
+    changePortfolios(() => api.put('/portfolio-builder/portfolios/name', { name }));
+
+  const deletePortfolio = (name) =>
+    changePortfolios(() => api.delete('/portfolio-builder/portfolios', { params: { name } }));
 
   // La distribución de RV lleva pesos propios; el resto de categorías se reparte a partes iguales
   const usesRvDistribution = (category) =>
@@ -499,37 +552,44 @@ const PortfolioBuilder = () => {
       );
     });
 
-  // Guardar monto y pesos (los fondos ya se guardan al añadirlos o quitarlos)
-  const savePortfolioConfig = async () => {
+  // Monto y pesos tal como se ven ahora, en el formato de la API
+  const buildAllocation = () => ({
+    totalAmountCalculated: calculatorData.totalAmount || 0,
+    totalReturn: allocationValues.totalReturn,
+    categories: allocationValues.categories.map((cat) => ({
+      name: cat.name,
+      expectedReturn: `${cat.expectedReturn}%`,
+      weight: `${parseFloat(cat.weight) || 0}%`,
+      portfolioReturn: `${(cat.portfolioReturn * 100).toFixed(2)}%`,
+      amount: Math.round(cat.amount),
+      description: cat.description || null,
+    })),
+  });
+
+  // Guardar monto y pesos (los fondos ya se guardan al añadirlos o quitarlos). Va en la cola:
+  // si se cruzara con un cambio de cartera, los pesos acabarían en la otra.
+  const savePortfolioConfig = () => {
     setSaving(true);
     setSaveMessage(null);
-    try {
-      const totalAmount = calculatorData.totalAmount || 0;
-      const allocation = {
-        totalAmountCalculated: totalAmount,
-        totalReturn: allocationValues.totalReturn,
-        categories: allocationValues.categories.map((cat) => ({
-          name: cat.name,
-          expectedReturn: `${cat.expectedReturn}%`,
-          weight: `${parseFloat(cat.weight) || 0}%`,
-          portfolioReturn: `${(cat.portfolioReturn * 100).toFixed(2)}%`,
-          amount: Math.round(cat.amount),
-          description: cat.description || null,
-        })),
-      };
-
-      await queueRef.current;
-      await api.put('/portfolio-builder/config', { allocation });
-      setSaveMessage({ type: 'success', text: 'Configuración guardada' });
-      setTimeout(() => setSaveMessage(null), 3000);
-    } catch (err) {
-      setSaveMessage({
-        type: 'error',
-        text: err.response?.data?.message || err.message || 'Error al guardar',
-      });
-    } finally {
-      setSaving(false);
-    }
+    const allocation = buildAllocation();
+    queueRef.current = queueRef.current.then(async () => {
+      try {
+        const res = await api.put('/portfolio-builder/config', { allocation });
+        updateConfig({ allocation: res.data.allocation });
+        setSaveMessage({ type: 'success', text: 'Configuración guardada' });
+        setTimeout(() => setSaveMessage(null), 3000);
+        return true;
+      } catch (err) {
+        setSaveMessage({
+          type: 'error',
+          text: err.response?.data?.message || err.message || 'Error al guardar',
+        });
+        return false;
+      } finally {
+        setSaving(false);
+      }
+    });
+    return queueRef.current;
   };
 
   // Actualizar rentabilidad y volatilidad 12M de todos los fondos desde Morningstar
@@ -976,6 +1036,18 @@ const PortfolioBuilder = () => {
   const portfolioData = config && buildPortfolioDataFromConfig(config, t);
   const esgOnly = config?.esgOnly ?? false;
 
+  // Inversiones reales, asignadas a las categorías de la calculadora
+  const investmentLinks = config?.investmentLinks || {};
+  const holdings = useMemo(() => {
+    if (!investments || !config) return null;
+    const fundCategories = indexFundCategories(config.funds);
+    return investments.map((investment) => ({
+      ...investment,
+      ...resolveHolding(investment, fundCategories, config.investmentLinks?.[investment._id]),
+    }));
+  }, [investments, config]);
+  const holdingTotals = useMemo(() => sumHoldings(holdings || []), [holdings]);
+
   if (loading) {
     return <LoadingSpinner />;
   }
@@ -1026,6 +1098,27 @@ const PortfolioBuilder = () => {
     return <LoadingSpinner />;
   }
 
+  const targets = allocationValues.categories.map((cat) => ({
+    name: cat.name,
+    weight: parseFloat(cat.weight) || 0,
+  }));
+
+  // Fondos de cada categoría, con su peso dentro de ella
+  const planFunds = Object.fromEntries(
+    Object.entries(PLAN_CATEGORY).map(([key, name]) => {
+      const { distribution, funds } = findFundGroup(portfolioData, key);
+      const list = distribution?.length > 0 ? distribution : funds;
+      return [
+        name,
+        list.map((f) => ({
+          name: f.name,
+          isin: f.isin?.trim(),
+          weight: f.percentage ? parsePct(f.percentage) : 1,
+        })),
+      ];
+    })
+  );
+
   return (
     <div className="space-y-8">
       <div className="mb-2">
@@ -1049,6 +1142,24 @@ const PortfolioBuilder = () => {
           </div>
         </div>
       </div>
+
+      <PortfolioSwitcher
+        t={t}
+        name={config.name}
+        saved={config.savedPortfolios || []}
+        current={{
+          totalAmount: calculatorData.totalAmount || 0,
+          categories: targets,
+          totalReturn: currentTotalReturnNum,
+        }}
+        unsaved={hasUnsavedChanges(calculatorData, config.allocation)}
+        error={actionError?.key === 'portfolios' ? actionError.text : null}
+        categoryLabel={getCategoryDisplayName}
+        onCreate={createPortfolio}
+        onOpen={openPortfolio}
+        onRename={renamePortfolio}
+        onDelete={deletePortfolio}
+      />
 
       {/* Tabla de Cálculos Interactiva - Asignación de Cartera */}
       <div className="card">
@@ -1510,7 +1621,7 @@ const PortfolioBuilder = () => {
               {showResetConfirm ? (
                 <>
                   <span className="block text-sm text-red-600 dark:text-red-400">
-                    ¿Seguro? Se borrará toda la configuración personalizada.
+                    ¿Seguro? Esta cartera volverá al monto, los pesos y los fondos por defecto.
                   </span>
                   <div className="flex gap-2">
                     <button
@@ -1590,6 +1701,30 @@ const PortfolioBuilder = () => {
           </div>
         )}
       </div>
+
+      <PortfolioComparison
+        t={t}
+        categories={targets}
+        weightSum={totalWeightSum}
+        holdings={holdings}
+        totals={holdingTotals}
+        loadError={investmentsError}
+        linkError={actionError?.key === 'link' ? actionError.text : null}
+        links={investmentLinks}
+        planFunds={planFunds}
+        catalogue={config.funds}
+        categoryLabel={getCategoryDisplayName}
+        onLink={linkInvestment}
+      />
+
+      <ContributionSplit
+        t={t}
+        categories={targets}
+        weightSum={totalWeightSum}
+        totals={holdings && holdingTotals}
+        planFunds={planFunds}
+        categoryLabel={getCategoryDisplayName}
+      />
 
       {/* Secciones de Tipos de Inversión */}
       {portfolioData.sections
