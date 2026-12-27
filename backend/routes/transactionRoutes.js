@@ -189,7 +189,7 @@ router.get('/statistics/summary', async (req, res) => {
       if (endDate) query.date.$lte = new Date(endDate);
     }
 
-    const transactions = await Transaction.find(query);
+    const transactions = await Transaction.find(query).lean();
 
     const totalIncome = transactions
       .filter((t) => t.type === 'income')
@@ -323,7 +323,7 @@ router.get('/statistics/by-period', async (req, res) => {
       $gte: baseStartDate,
       $lte: baseEndDate,
     };
-    const baseTransactions = await Transaction.find(query);
+    const baseTransactions = await Transaction.find(query).lean();
 
     const baseData = groupByPeriod(baseTransactions, period || 'monthly');
 
@@ -335,7 +335,7 @@ router.get('/statistics/by-period', async (req, res) => {
         $gte: compareStartDate,
         $lte: compareEndDate,
       };
-      const compareTransactions = await Transaction.find(compareQuery);
+      const compareTransactions = await Transaction.find(compareQuery).lean();
       compareData = groupByPeriod(compareTransactions, period || 'monthly');
     }
 
@@ -385,7 +385,7 @@ router.get('/statistics/by-category', async (req, res) => {
       if (endDate) query.date.$lte = new Date(endDate);
     }
 
-    const transactions = await Transaction.find(query);
+    const transactions = await Transaction.find(query).lean();
 
     const categoryStats = {};
     transactions.forEach((t) => {

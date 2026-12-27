@@ -1,7 +1,7 @@
-import DailyVariation from "../models/DailyVariation.js";
-import InvestmentHistory from "../models/InvestmentHistory.js";
-import Investment from "../models/Investment.js";
-import { normalizeDay, getSignedOperationAmount } from "./variationEngine.js";
+import DailyVariation from '../models/DailyVariation.js';
+import InvestmentHistory from '../models/InvestmentHistory.js';
+import Investment from '../models/Investment.js';
+import { normalizeDay, getSignedOperationAmount } from './variationEngine.js';
 
 const sumChangesForPeriod = async (userId, investmentIds, start, end) => {
   const variationsAgg = await DailyVariation.aggregate([
@@ -15,7 +15,7 @@ const sumChangesForPeriod = async (userId, investmentIds, start, end) => {
     {
       $group: {
         _id: null,
-        total: { $sum: { $ifNull: ["$changeAmount", 0] } },
+        total: { $sum: { $ifNull: ['$changeAmount', 0] } },
       },
     },
   ]);
@@ -23,33 +23,26 @@ const sumChangesForPeriod = async (userId, investmentIds, start, end) => {
   return variationsAgg.length > 0 ? variationsAgg[0].total : 0;
 };
 
-const getPortfolioValueAtDate = async (
-  userId,
-  investmentIds,
-  date,
-  investments = null,
-) => {
+const getPortfolioValueAtDate = async (userId, investmentIds, date, investments = null) => {
   const targetDate = normalizeDay(date);
-  const variations = await DailyVariation.find({
-    user: userId,
-    investment: { $in: investmentIds },
-    date: { $lte: targetDate },
-  }).sort({ date: -1 });
+  // Solo la última de cada inversión: traer todo el historial costaba miles de documentos por llamada
+  const variations = await DailyVariation.aggregate([
+    {
+      $match: {
+        user: userId,
+        investment: { $in: investmentIds },
+        date: { $lte: targetDate },
+      },
+    },
+    { $sort: { investment: -1, date: -1 } },
+    { $group: { _id: '$investment', totalValue: { $first: '$totalValue' } } },
+  ]);
 
   const investmentIdList = investmentIds.map((id) => id.toString());
   const investmentMap = Array.isArray(investments)
     ? new Map(investments.map((inv) => [inv._id.toString(), inv]))
     : null;
-  const values = new Map();
-  for (const variation of variations) {
-    const invId = variation.investment.toString();
-    if (!values.has(invId)) {
-      values.set(invId, variation.totalValue || 0);
-    }
-    if (values.size === investmentIds.length) {
-      break;
-    }
-  }
+  const values = new Map(variations.map((v) => [v._id.toString(), v.totalValue || 0]));
 
   let missingIds = investmentIdList.filter((id) => !values.has(id));
   if (missingIds.length > 0) {
@@ -121,7 +114,7 @@ const getCapitalFlowsForPeriod = async (userId, investmentIds, start, end) => {
     user: userId,
     investment: { $in: investmentIds },
     date: { $gte: start, $lte: end },
-    operation: { $in: ["creation", "add", "withdraw", "sell"] },
+    operation: { $in: ['creation', 'add', 'withdraw', 'sell'] },
   });
 
   let contributed = 0;
@@ -181,11 +174,7 @@ const getCapitalChangeMapForDate = async (userId, investmentIds, date) => {
   return map;
 };
 
-const getPortfolioDailyReturn = async (
-  userId,
-  investments,
-  date = new Date(),
-) => {
+const getPortfolioDailyReturn = async (userId, investments, date = new Date()) => {
   const investmentIds = investments.map((inv) => inv._id);
   const dayStart = normalizeDay(date);
   const dayEnd = new Date(dayStart);
@@ -203,11 +192,7 @@ const getPortfolioDailyReturn = async (
     return { totalChange: 0, percent: 0, totalPrevValue: 0 };
   }
 
-  const capitalChangeMap = await getCapitalChangeMapForDate(
-    userId,
-    investmentIds,
-    dayStart,
-  );
+  const capitalChangeMap = await getCapitalChangeMapForDate(userId, investmentIds, dayStart);
 
   const yesterdayValues = new Map();
   yesterdayVariations.forEach((variation) => {
@@ -244,7 +229,7 @@ const getPortfolioPeriodReturn = async (
   investmentIds,
   periodStart,
   periodEnd,
-  investments = null,
+  investments = null
 ) => {
   const startDate = normalizeDay(periodStart);
   const endDate = normalizeDay(periodEnd);
@@ -255,16 +240,11 @@ const getPortfolioPeriodReturn = async (
     userId,
     investmentIds,
     dayBeforeStart,
-    investments,
+    investments
   );
 
   if (!startValue || startValue === 0) {
-    const fallback = await getPortfolioValueAtDate(
-      userId,
-      investmentIds,
-      startDate,
-      investments,
-    );
+    const fallback = await getPortfolioValueAtDate(userId, investmentIds, startDate, investments);
     startValue = fallback.total;
   }
 
@@ -272,14 +252,9 @@ const getPortfolioPeriodReturn = async (
     userId,
     investmentIds,
     endDate,
-    investments,
+    investments
   );
-  const totalChange = await sumChangesForPeriod(
-    userId,
-    investmentIds,
-    startDate,
-    endDate,
-  );
+  const totalChange = await sumChangesForPeriod(userId, investmentIds, startDate, endDate);
   const percent = startValue > 0 ? (totalChange / startValue) * 100 : 0;
 
   return {
@@ -290,18 +265,14 @@ const getPortfolioPeriodReturn = async (
   };
 };
 
-const getPortfolioAccumulatedReturn = async (
-  userId,
-  investmentIds,
-  investments = null,
-) => {
+const getPortfolioAccumulatedReturn = async (userId, investmentIds, investments = null) => {
   const firstVariation = await DailyVariation.findOne({
     user: userId,
     investment: { $in: investmentIds },
   })
     .sort({ date: 1 })
     .limit(1)
-    .select("date");
+    .select('date');
 
   if (!firstVariation) {
     return {
@@ -317,14 +288,9 @@ const getPortfolioAccumulatedReturn = async (
     userId,
     investmentIds,
     startDate,
-    investments,
+    investments
   );
-  const totalChange = await sumChangesForPeriod(
-    userId,
-    investmentIds,
-    startDate,
-    new Date(),
-  );
+  const totalChange = await sumChangesForPeriod(userId, investmentIds, startDate, new Date());
   const percent = startValue > 0 ? (totalChange / startValue) * 100 : 0;
 
   return {
