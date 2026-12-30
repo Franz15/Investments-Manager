@@ -1,3 +1,4 @@
+import { lazy } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { ThemeProvider } from './contexts/ThemeContext';
 import { UserProvider, useUser } from './contexts/UserContext';
@@ -5,20 +6,21 @@ import { TranslationProvider } from './contexts/TranslationContext';
 import { BusinessProvider } from './contexts/BusinessContext';
 import Layout from './components/Layout';
 import Login from './pages/Login';
-import Dashboard from './pages/Dashboard';
-import Accounts from './pages/Accounts';
-import Transactions from './pages/Transactions';
-import Investments from './pages/Investments';
-import Debts from './pages/Debts';
-import Budgets from './pages/Budgets';
-import Forecasts from './pages/Forecasts';
-import Businesses from './pages/Businesses';
-import Profile from './pages/Profile';
-import PortfolioBuilder from './pages/PortfolioBuilder';
-import AdminAccess from './pages/AdminAccess';
-import Finances from './pages/Finances';
-import Reports from './pages/Reports';
-import BankCallback from './pages/BankCallback';
+
+const Dashboard = lazy(() => import('./pages/Dashboard'));
+const Accounts = lazy(() => import('./pages/Accounts'));
+const Transactions = lazy(() => import('./pages/Transactions'));
+const Investments = lazy(() => import('./pages/Investments'));
+const Debts = lazy(() => import('./pages/Debts'));
+const Budgets = lazy(() => import('./pages/Budgets'));
+const Forecasts = lazy(() => import('./pages/Forecasts'));
+const Businesses = lazy(() => import('./pages/Businesses'));
+const Profile = lazy(() => import('./pages/Profile'));
+const PortfolioBuilder = lazy(() => import('./pages/PortfolioBuilder'));
+const AdminAccess = lazy(() => import('./pages/AdminAccess'));
+const Finances = lazy(() => import('./pages/Finances'));
+const Reports = lazy(() => import('./pages/Reports'));
+const BankCallback = lazy(() => import('./pages/BankCallback'));
 
 const ProtectedRoute = ({ children }) => {
   const { currentUser } = useUser();

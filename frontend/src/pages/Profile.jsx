@@ -121,10 +121,9 @@ const Profile = () => {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100">
+        <h1 className="text-2xl font-semibold text-gray-900 dark:text-gray-100">
           {t('profile.title')}
         </h1>
-        <p className="text-gray-600 dark:text-gray-400 mt-1">{t('profile.subtitle')}</p>
       </div>
 
       <div className="card max-w-2xl">
@@ -144,7 +143,7 @@ const Profile = () => {
         </div>
 
         <div className="space-y-4">
-          <div className="bg-gray-50 dark:bg-[#2c2c2e]/50 rounded p-4">
+          <div className="bg-gray-50 dark:bg-gray-800/60 rounded p-4">
             <div className="flex items-center gap-3 mb-2">
               <User className="h-5 w-5 text-gray-500 dark:text-gray-400" />
               <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
@@ -157,7 +156,7 @@ const Profile = () => {
           <div className="border-t border-gray-200 dark:border-gray-700"></div>
 
           {/* Selector de Idioma */}
-          <div className="bg-gray-50 dark:bg-[#2c2c2e]/50 rounded px-4 py-2">
+          <div className="bg-gray-50 dark:bg-gray-800/60 rounded px-4 py-2">
             <div className="flex items-center justify-between relative">
               <span className="text-sm text-gray-600 dark:text-gray-400">
                 {t('profile.language')}
@@ -226,7 +225,7 @@ const Profile = () => {
 
           <div className="border-t border-gray-200 dark:border-gray-700"></div>
 
-          <div className="bg-gray-50 dark:bg-[#2c2c2e]/50 rounded p-4">
+          <div className="bg-gray-50 dark:bg-gray-800/60 rounded p-4">
             <div className="flex items-center gap-3 mb-4">
               <div
                 className="w-5 h-5 rounded-full"
@@ -303,16 +302,7 @@ const Profile = () => {
                     <button
                       onClick={() => handleColorChange(selectedColor)}
                       disabled={isSaving || selectedColor === currentUser.color}
-                      className="px-4 py-2 text-white rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                      style={{ backgroundColor: 'var(--user-color-600)' }}
-                      onMouseEnter={(e) =>
-                        !e.currentTarget.disabled &&
-                        (e.currentTarget.style.backgroundColor = 'var(--user-color-700)')
-                      }
-                      onMouseLeave={(e) =>
-                        !e.currentTarget.disabled &&
-                        (e.currentTarget.style.backgroundColor = 'var(--user-color-600)')
-                      }
+                      className="btn-primary"
                     >
                       {isSaving ? t('common.loading') : t('common.save')}
                     </button>
@@ -325,7 +315,7 @@ const Profile = () => {
           <div className="border-t border-gray-200 dark:border-gray-700"></div>
 
           {/* Cambio de Contraseña */}
-          <div className="bg-gray-50 dark:bg-[#2c2c2e]/50 rounded p-4">
+          <div className="bg-gray-50 dark:bg-gray-800/60 rounded p-4">
             <div className="flex items-center gap-3 mb-4 w-full text-left">
               <Lock className="h-5 w-5 text-gray-500 dark:text-gray-400" />
               <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
@@ -477,15 +467,6 @@ const Profile = () => {
                         isChangingPassword || !currentPassword || !newPassword || !confirmPassword
                       }
                       className="w-full btn-primary flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-                      style={{ backgroundColor: 'var(--user-color-600)' }}
-                      onMouseEnter={(e) =>
-                        !e.currentTarget.disabled &&
-                        (e.currentTarget.style.backgroundColor = 'var(--user-color-700)')
-                      }
-                      onMouseLeave={(e) =>
-                        !e.currentTarget.disabled &&
-                        (e.currentTarget.style.backgroundColor = 'var(--user-color-600)')
-                      }
                     >
                       {isChangingPassword ? (
                         <>

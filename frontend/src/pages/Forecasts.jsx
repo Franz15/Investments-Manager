@@ -6,6 +6,7 @@ import { es } from 'date-fns/locale';
 import api from '../services/api';
 import LoadingSpinner from '../components/LoadingSpinner';
 import { useTranslation } from '../contexts/TranslationContext';
+import { numberFormat } from '../utils/format';
 
 const Forecasts = () => {
   const { t } = useTranslation();
@@ -153,10 +154,9 @@ const Forecasts = () => {
     <div className="space-y-6">
       <div className="flex justify-between items-center">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100">
+          <h1 className="text-2xl font-semibold text-gray-900 dark:text-gray-100">
             {t('forecasts.title')}
           </h1>
-          <p className="text-gray-600 dark:text-gray-400 mt-1">{t('forecasts.subtitle')}</p>
         </div>
         <div className="flex gap-2">
           <button onClick={fetchProjections} className="btn-secondary flex items-center">
@@ -267,7 +267,7 @@ const Forecasts = () => {
                   <td className="py-3 px-4 font-medium">{forecast.name}</td>
                   <td className="py-3 px-4">
                     <span
-                      className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${
+                      className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${
                         forecast.type === 'income'
                           ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200'
                           : 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200'
@@ -286,7 +286,7 @@ const Forecasts = () => {
                   <td className="py-3 px-4">
                     {forecast.category ? (
                       <span
-                        className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium"
+                        className="inline-flex items-center px-2 py-1 rounded text-xs font-medium"
                         style={{
                           backgroundColor: `${forecast.category.color || '#6B7280'}20`,
                           color: forecast.category.color || '#6B7280',
@@ -307,7 +307,7 @@ const Forecasts = () => {
                     }`}
                   >
                     {forecast.type === 'income' ? '+' : '-'}
-                    {new Intl.NumberFormat('es-ES', {
+                    {numberFormat({
                       style: 'currency',
                       currency: forecast.currency,
                     }).format(forecast.amount)}
@@ -320,6 +320,7 @@ const Forecasts = () => {
                   <td className="py-3 px-4">
                     <div className="flex items-center justify-center gap-2">
                       <button
+                        aria-label={t('common.edit')}
                         onClick={() => handleEdit(forecast)}
                         className="p-1 text-gray-600 dark:text-gray-400 transition-colors"
                         onMouseEnter={(e) =>
@@ -330,6 +331,7 @@ const Forecasts = () => {
                         <Edit className="h-4 w-4" />
                       </button>
                       <button
+                        aria-label={t('common.delete')}
                         onClick={() => handleDelete(forecast._id)}
                         className="p-1 text-gray-600 dark:text-gray-400 hover:text-red-600"
                       >
@@ -351,7 +353,7 @@ const Forecasts = () => {
 
       {showModal &&
         createPortal(
-          <div className="fixed inset-0 bg-black bg-opacity-50 dark:bg-opacity-70 flex items-center justify-center z-50 p-4">
+          <div className="modal-overlay p-4">
             <div className="modal-content max-w-md w-full max-h-[90vh] overflow-y-auto">
               <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100 mb-4">
                 {editingForecast ? t('forecasts.editForecast') : t('forecasts.newForecast')}
@@ -522,6 +524,7 @@ const Forecasts = () => {
                   </button>
                   <button
                     type="button"
+                    data-modal-close
                     onClick={() => {
                       setShowModal(false);
                       resetForm();
@@ -539,13 +542,15 @@ const Forecasts = () => {
 
       {showProjections &&
         createPortal(
-          <div className="fixed inset-0 bg-black bg-opacity-50 dark:bg-opacity-70 flex items-center justify-center z-50 p-4">
+          <div className="modal-overlay p-4">
             <div className="modal-content max-w-4xl w-full max-h-[90vh] overflow-y-auto">
               <div className="flex justify-between items-center mb-4">
                 <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100">
                   {t('forecasts.projections')}
                 </h2>
                 <button
+                  aria-label={t('common.close')}
+                  data-modal-close
                   onClick={() => setShowProjections(false)}
                   className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
                 >
@@ -585,7 +590,7 @@ const Forecasts = () => {
                           <td className="py-3 px-4 font-medium">{projection.forecastName}</td>
                           <td className="py-3 px-4">
                             <span
-                              className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${
+                              className={`inline-flex items-center px-2 py-0.5 rounded text-xs font-medium ${
                                 projection.type === 'income'
                                   ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200'
                                   : 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200'
@@ -602,7 +607,7 @@ const Forecasts = () => {
                             }`}
                           >
                             {projection.type === 'income' ? '+' : '-'}
-                            {new Intl.NumberFormat('es-ES', {
+                            {numberFormat({
                               style: 'currency',
                               currency: projection.currency,
                             }).format(projection.amount)}

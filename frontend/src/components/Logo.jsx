@@ -54,7 +54,7 @@ const TradeClimbLogo = ({
 
       {withText && (
         <span
-          className={`font-bold tracking-[0.14em] uppercase ${textSize} ${textClassName}`}
+          className={`font-bold ${textSize} ${textClassName}`}
           style={{ letterSpacing: '0.14em' }}
         >
           TradeClimb

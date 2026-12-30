@@ -49,11 +49,6 @@ const portfolioBuilderConfigSchema = new mongoose.Schema(
       type: Object,
       default: () => ({}),
     },
-    /** Fondos añadidos manualmente (sin ISIN predefinido) por categoría, para secciones no-RV */
-    manualFundsByCategory: {
-      type: Object,
-      default: () => ({}),
-    },
     /** Mostrar solo fondos ESG en el Portfolio Builder */
     esgOnly: {
       type: Boolean,

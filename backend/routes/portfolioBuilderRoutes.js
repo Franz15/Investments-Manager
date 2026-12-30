@@ -169,17 +169,12 @@ router.get('/config', requirePortfolioBuilderAccess, async (req, res) => {
       config.excludedFundIsinsByCategory && typeof config.excludedFundIsinsByCategory === 'object'
         ? { ...config.excludedFundIsinsByCategory }
         : {};
-    const manualByCat =
-      config.manualFundsByCategory && typeof config.manualFundsByCategory === 'object'
-        ? { ...config.manualFundsByCategory }
-        : {};
 
     res.json({
       allocation: config.allocation,
       rvDistribution: config.rvDistribution || [],
       extraFundIsinsByCategory: extraByCat,
       excludedFundIsinsByCategory: excludedByCat,
-      manualFundsByCategory: manualByCat,
       esgOnly: config.esgOnly ?? false,
       funds: funds.map((f) => {
         const isin = (f.isin || '').trim();
@@ -334,15 +329,9 @@ router.post('/config/extra-fund', requirePortfolioBuilderAccess, async (req, res
       isinToAdd = (available[0].isin || '').trim();
     }
 
-    if (list.includes(isinToAdd)) {
-      return res.json({
-        extraFundIsinsByCategory: { ...extra, [catKey]: list },
-        addedIsin: isinToAdd,
-      });
-    }
     config.extraFundIsinsByCategory = {
       ...extra,
-      [catKey]: [...list, isinToAdd],
+      [catKey]: [...list.filter((i) => (i || '').trim() !== isinToAdd), isinToAdd],
     };
     // Si estaba en excluded (ej. era principal y lo quitó), quitarlo para que vuelva a verse
     const excludedList = Array.isArray(excluded[catKey])
@@ -368,7 +357,7 @@ router.post('/config/extra-fund', requirePortfolioBuilderAccess, async (req, res
   }
 });
 
-// DELETE quitar fondo de una categoría: si es extra se quita de extra; si es principal se añade a excluded
+// DELETE quitar fondo de una categoría: sale de los extra y se añade a excluded
 router.delete('/config/extra-fund', requirePortfolioBuilderAccess, async (req, res) => {
   try {
     const { category, isin } = req.query;
@@ -387,21 +376,15 @@ router.delete('/config/extra-fund', requirePortfolioBuilderAccess, async (req, r
       config.excludedFundIsinsByCategory && typeof config.excludedFundIsinsByCategory === 'object'
         ? (config.excludedFundIsinsByCategory.toObject?.() ?? config.excludedFundIsinsByCategory)
         : {};
-    const extraList = Array.isArray(extra[catKey]) ? [...extra[catKey]] : [];
-    const isInExtra = extraList.some((i) => (i || '').trim() === isinNorm);
-    if (isInExtra) {
-      const newExtraList = extraList.filter((i) => (i || '').trim() !== isinNorm);
-      config.extraFundIsinsByCategory = { ...extra, [catKey]: newExtraList };
-    } else {
-      const excludedList = Array.isArray(excluded[catKey]) ? [...excluded[catKey]] : [];
-      if (!excludedList.some((i) => (i || '').trim() === isinNorm)) {
-        excludedList.push(isinNorm);
-        config.excludedFundIsinsByCategory = {
-          ...excluded,
-          [catKey]: excludedList,
-        };
-      }
-    }
+    // Se quita de los extra y se excluye siempre: un recomendado que se quitó y se volvió a
+    // añadir está en los dos sitios, y sin excluirlo reaparecía al recargar.
+    const without = (list) =>
+      (Array.isArray(list) ? list : []).filter((i) => (i || '').trim() !== isinNorm);
+    config.extraFundIsinsByCategory = { ...extra, [catKey]: without(extra[catKey]) };
+    config.excludedFundIsinsByCategory = {
+      ...excluded,
+      [catKey]: [...without(excluded[catKey]), isinNorm],
+    };
     await config.save();
     const outExtra =
       config.extraFundIsinsByCategory?.toObject?.() ?? config.extraFundIsinsByCategory ?? {};
@@ -417,7 +400,7 @@ router.delete('/config/extra-fund', requirePortfolioBuilderAccess, async (req, r
   }
 });
 
-// POST resetear config: vuelve a los valores por defecto (allocation, rvDistribution, extra/excluded/manual vacíos)
+// POST resetear config: vuelve a los valores por defecto (allocation, rvDistribution, extra/excluded vacíos y sin filtro de responsables)
 router.post('/config/reset', requirePortfolioBuilderAccess, async (req, res) => {
   try {
     let config = await PortfolioBuilderConfig.findOne({ user: req.userId });
@@ -428,7 +411,7 @@ router.post('/config/reset', requirePortfolioBuilderAccess, async (req, res) => 
     config.rvDistribution = await buildDefaultRvDistribution();
     config.extraFundIsinsByCategory = {};
     config.excludedFundIsinsByCategory = {};
-    config.manualFundsByCategory = {};
+    config.esgOnly = false;
     await config.save();
 
     res.json({
@@ -436,81 +419,11 @@ router.post('/config/reset', requirePortfolioBuilderAccess, async (req, res) => 
       rvDistribution: config.rvDistribution,
       extraFundIsinsByCategory: {},
       excludedFundIsinsByCategory: {},
-      manualFundsByCategory: {},
+      esgOnly: false,
     });
   } catch (error) {
     console.error('Error al resetear config Portfolio Builder:', error);
     res.status(500).json({ message: 'Error al resetear la configuración' });
-  }
-});
-
-// POST añadir fondo manual (slot vacío) a una categoría no-RV
-router.post('/config/manual-fund', requirePortfolioBuilderAccess, async (req, res) => {
-  try {
-    const { category } = req.body;
-    if (!category) {
-      return res.status(400).json({ message: 'Falta category' });
-    }
-    const catKey = String(category).trim();
-    let config = await PortfolioBuilderConfig.findOne({ user: req.userId });
-    if (!config) {
-      config = await PortfolioBuilderConfig.create({
-        user: req.userId,
-        allocation: DEFAULT_ALLOCATION,
-        rvDistribution: await buildDefaultRvDistribution(),
-      });
-    }
-    const manual =
-      config.manualFundsByCategory && typeof config.manualFundsByCategory === 'object'
-        ? (config.manualFundsByCategory.toObject?.() ?? config.manualFundsByCategory)
-        : {};
-    const list = Array.isArray(manual[catKey]) ? [...manual[catKey]] : [];
-    const newId = String(Date.now());
-    list.push({
-      _id: newId,
-      name: '',
-      isin: null,
-      link: null,
-      volatility12M: null,
-      return12M: null,
-    });
-    config.manualFundsByCategory = { ...manual, [catKey]: list };
-    await config.save();
-    const out = config.manualFundsByCategory?.toObject?.() ?? config.manualFundsByCategory ?? {};
-    res.json({ manualFundsByCategory: out, addedId: newId });
-  } catch (error) {
-    console.error('Error al añadir fondo manual:', error);
-    res.status(400).json({ message: 'Error al añadir fondo manual', error: error.message });
-  }
-});
-
-// DELETE eliminar fondo manual de una categoría no-RV (por _id)
-router.delete('/config/manual-fund', requirePortfolioBuilderAccess, async (req, res) => {
-  try {
-    const { category, id } = req.query;
-    if (!category || !id) {
-      return res.status(400).json({ message: 'Faltan category o id' });
-    }
-    const catKey = String(category).trim();
-    const config = await PortfolioBuilderConfig.findOne({ user: req.userId });
-    if (!config) {
-      return res.status(404).json({ message: 'Config no encontrada' });
-    }
-    const manual =
-      config.manualFundsByCategory && typeof config.manualFundsByCategory === 'object'
-        ? (config.manualFundsByCategory.toObject?.() ?? config.manualFundsByCategory)
-        : {};
-    const list = Array.isArray(manual[catKey]) ? [...manual[catKey]] : [];
-    config.manualFundsByCategory = {
-      ...manual,
-      [catKey]: list.filter((f) => f._id !== id),
-    };
-    await config.save();
-    const out = config.manualFundsByCategory?.toObject?.() ?? config.manualFundsByCategory ?? {};
-    res.json({ manualFundsByCategory: out });
-  } catch (error) {
-    console.error('Error al eliminar fondo manual:', error);
-    res.status(400).json({ message: 'Error al eliminar fondo manual', error: error.message });
   }
 });
 

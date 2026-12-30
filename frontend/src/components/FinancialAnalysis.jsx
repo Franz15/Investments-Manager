@@ -31,6 +31,7 @@ import api from '../services/api';
 import LoadingSpinner from './LoadingSpinner';
 import { useTranslation } from '../contexts/TranslationContext';
 import { Calendar, TrendingUp, TrendingDown } from 'lucide-react';
+import { numberFormat, formatDecimal } from '../utils/format';
 
 const FinancialAnalysis = ({ businessId = null }) => {
   const { t } = useTranslation();
@@ -148,7 +149,7 @@ const FinancialAnalysis = ({ businessId = null }) => {
   };
 
   const formatCurrency = (value) => {
-    return new Intl.NumberFormat('es-ES', {
+    return numberFormat({
       style: 'currency',
       currency: 'EUR',
     }).format(value);
@@ -316,7 +317,7 @@ const FinancialAnalysis = ({ businessId = null }) => {
                       className={`text-sm ${incomeChange >= 0 ? 'text-green-600' : 'text-red-600'}`}
                     >
                       {incomeChange >= 0 ? '+' : ''}
-                      {incomeChange.toFixed(1)}%
+                      {formatDecimal(incomeChange, 1)}%
                     </span>
                   </div>
                 )}
@@ -346,7 +347,7 @@ const FinancialAnalysis = ({ businessId = null }) => {
                       }`}
                     >
                       {expensesChange >= 0 ? '+' : ''}
-                      {expensesChange.toFixed(1)}%
+                      {formatDecimal(expensesChange, 1)}%
                     </span>
                   </div>
                 )}
@@ -382,7 +383,7 @@ const FinancialAnalysis = ({ businessId = null }) => {
                       }`}
                     >
                       {balanceChange >= 0 ? '+' : ''}
-                      {balanceChange.toFixed(1)}%
+                      {formatDecimal(balanceChange, 1)}%
                     </span>
                   </div>
                 )}
@@ -528,7 +529,7 @@ const FinancialAnalysis = ({ businessId = null }) => {
                   cx="50%"
                   cy="50%"
                   labelLine={false}
-                  label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
+                  label={({ name, percent }) => `${name} ${formatDecimal(percent * 100, 0)}%`}
                   outerRadius={80}
                   fill="#8884d8"
                   dataKey="value"
@@ -565,7 +566,7 @@ const FinancialAnalysis = ({ businessId = null }) => {
                   cx="50%"
                   cy="50%"
                   labelLine={false}
-                  label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
+                  label={({ name, percent }) => `${name} ${formatDecimal(percent * 100, 0)}%`}
                   outerRadius={80}
                   fill="#8884d8"
                   dataKey="value"

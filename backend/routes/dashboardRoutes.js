@@ -17,7 +17,6 @@ import {
 } from '../services/portfolioReturnService.js';
 import PeriodVariation from '../models/PeriodVariation.js';
 import { latestCursor, sumCursor } from '../services/historyCursor.js';
-import YahooFinance from 'yahoo-finance2';
 
 const router = express.Router();
 
@@ -138,44 +137,24 @@ router.get('/stats', async (req, res) => {
     // Considerar todas las inversiones (activas y cerradas) para el rendimiento del mes
     const investmentIdsForReturns = investments.map((inv) => inv._id);
 
-    // Obtener el historial más reciente antes o al inicio del mes (solo de inversiones activas)
-    const historyAtMonthStart = await InvestmentHistory.find({
-      user: req.userId,
-      investment: { $in: investmentIdsForReturns },
-      date: { $lte: startOfMonthDate },
-    })
-      .populate({
-        path: 'investment',
-        select: '_id',
-        match: { user: req.userId },
-      })
-      .sort({ date: -1 });
+    // Último valor de cada inversión antes o al inicio del mes
+    const valuesAtMonthStart = await InvestmentHistory.aggregate([
+      {
+        $match: {
+          user: req.userId,
+          investment: { $in: investmentIdsForReturns },
+          date: { $lte: startOfMonthDate },
+        },
+      },
+      { $sort: { investment: 1, date: -1 } },
+      { $group: { _id: '$investment', totalValue: { $first: '$totalValue' } } },
+    ]);
 
-    // Agrupar por inversión y tomar el valor más reciente de cada una al inicio del mes
-    const investmentsValueAtMonthStart = {};
-    historyAtMonthStart.forEach((entry) => {
-      if (entry.investment && entry.investment._id) {
-        const invId = entry.investment._id.toString();
-        if (
-          !investmentsValueAtMonthStart[invId] ||
-          new Date(entry.date) > new Date(investmentsValueAtMonthStart[invId].date)
-        ) {
-          investmentsValueAtMonthStart[invId] = entry;
-        }
-      }
-    });
-
-    // Calcular valor total de inversiones al inicio del mes
-    let totalInvestmentsAtMonthStart = 0;
-    if (Object.keys(investmentsValueAtMonthStart).length > 0) {
-      totalInvestmentsAtMonthStart = Object.values(investmentsValueAtMonthStart).reduce(
-        (sum, entry) => sum + (entry.totalValue || 0),
-        0
-      );
-    } else {
-      // Si no hay historial, usar el valor actual (aproximación)
-      totalInvestmentsAtMonthStart = totalInvestments;
-    }
+    // Si no hay historial, usar el valor actual (aproximación)
+    const totalInvestmentsAtMonthStart =
+      valuesAtMonthStart.length > 0
+        ? valuesAtMonthStart.reduce((sum, entry) => sum + (entry.totalValue || 0), 0)
+        : totalInvestments;
 
     // Obtener operaciones de capital del mes actual (aportaciones y retiros)
     const endOfMonthDate = new Date(endOfMonth);
@@ -671,10 +650,15 @@ router.get('/balance-daily', async (req, res) => {
         user: req.userId,
         investment: { $in: activeInvestmentIds }, // Solo inversiones activas
         operation: { $in: ['creation', 'add', 'withdraw', 'sell'] },
-      }).sort({ date: 1 }),
+      })
+        .sort({ date: 1 })
+        .lean(),
       Transaction.find({
         user: req.userId,
-      }).sort({ date: 1 }),
+      })
+        .select('date type amount')
+        .sort({ date: 1 })
+        .lean(),
     ]);
 
     // Encontrar la fecha más antigua de cualquier operación
@@ -845,7 +829,9 @@ router.get('/balance-daily', async (req, res) => {
         user: req.userId,
         investment: { $in: activeInvestmentIds }, // Solo inversiones activas
         date: { $gte: startDate, $lte: endDate },
-      }).sort({ date: 1, investment: 1 }),
+      })
+        .sort({ date: 1, investment: 1 })
+        .lean(),
       InvestmentHistory.find({
         user: req.userId,
         investment: { $in: activeInvestmentIds }, // Solo inversiones activas
@@ -856,7 +842,9 @@ router.get('/balance-daily', async (req, res) => {
             operation: { $in: ['creation', 'add', 'withdraw', 'sell'] },
           },
         ],
-      }).sort({ date: 1, investment: 1 }),
+      })
+        .sort({ date: 1, investment: 1 })
+        .lean(),
     ]);
 
     // Generar todas las fechas desde startDate hasta hoy
@@ -1736,12 +1724,6 @@ router.get('/performance', async (req, res) => {
       }
     });
 
-    const perfDailyReturnData = await getPortfolioDailyReturn(
-      req.userId,
-      perfInvestments,
-      perfToday
-    );
-
     const perfMonthStart = new Date(perfToday.getFullYear(), perfToday.getMonth(), 1);
     perfMonthStart.setHours(0, 0, 0, 0);
     const perfQuarter = Math.floor(perfToday.getMonth() / 3);
@@ -1750,44 +1732,28 @@ router.get('/performance', async (req, res) => {
     const perfYearStart = new Date(perfToday.getFullYear(), 0, 1);
     perfYearStart.setHours(0, 0, 0, 0);
 
-    const perfMonthlyData = await getPortfolioPeriodReturn(
-      req.userId,
-      perfInvestmentIds,
-      perfMonthStart,
-      perfToday,
-      perfInvestments
-    );
-    const perfQuarterlyData = await getPortfolioPeriodReturn(
-      req.userId,
-      perfInvestmentIds,
-      perfQuarterStart,
-      perfToday,
-      perfInvestments
-    );
-    const perfAnnualData = await getPortfolioPeriodReturn(
-      req.userId,
-      perfInvestmentIds,
-      perfYearStart,
-      perfToday,
-      perfInvestments
-    );
-    const perfAccumulatedData = await getPortfolioAccumulatedReturn(
-      req.userId,
-      perfInvestmentIds,
-      perfInvestments
-    );
+    const periodReturn = (start) =>
+      getPortfolioPeriodReturn(req.userId, perfInvestmentIds, start, perfToday, perfInvestments);
+    const [
+      perfDailyReturnData,
+      perfMonthlyData,
+      perfQuarterlyData,
+      perfAnnualData,
+      perfAccumulatedData,
+      // Flujos de capital desde el inicio (todas las operaciones), no solo desde primera DailyVariation
+      perfCapitalFlows,
+    ] = await Promise.all([
+      getPortfolioDailyReturn(req.userId, perfInvestments, perfToday),
+      periodReturn(perfMonthStart),
+      periodReturn(perfQuarterStart),
+      periodReturn(perfYearStart),
+      getPortfolioAccumulatedReturn(req.userId, perfInvestmentIds, perfInvestments),
+      getCapitalFlowsForPeriod(req.userId, perfInvestmentIds, new Date(0), perfToday),
+    ]);
 
     const perfStartDate = perfAccumulatedData.startDate || perfToday;
     const perfEndDate = perfToday;
     const perfYears = (perfEndDate - perfStartDate) / (1000 * 60 * 60 * 24 * 365);
-
-    // Flujos de capital desde el inicio (todas las operaciones), no solo desde primera DailyVariation
-    const perfCapitalFlows = await getCapitalFlowsForPeriod(
-      req.userId,
-      perfInvestmentIds,
-      new Date(0),
-      perfEndDate
-    );
 
     const perfTotalContributedCapital = perfCapitalFlows.contributed;
     const perfTotalWithdrawnCapital = perfCapitalFlows.withdrawn;
@@ -1828,7 +1794,7 @@ router.get('/performance', async (req, res) => {
     const perfSp500ProjectedReturn =
       perfYears > 0 ? (Math.pow(1 + perfSp500HistoricalReturn / 100, perfYears) - 1) * 100 : 0;
 
-    let perfSp500Comparison = {
+    const perfSp500Comparison = {
       historicalAnnualReturn: perfSp500HistoricalReturn,
       projectedReturn: parseFloat(perfSp500ProjectedReturn.toFixed(2)),
       outperformance:
@@ -1840,27 +1806,6 @@ router.get('/performance', async (req, res) => {
           ? parseFloat(((perfAnnualizedReturn / perfSp500HistoricalReturn - 1) * 100).toFixed(2))
           : null,
     };
-
-    try {
-      const yahooFinance = new YahooFinance();
-      try {
-        const sp500Quote = await yahooFinance.quote('^GSPC');
-        if (sp500Quote && sp500Quote.regularMarketPrice) {
-          perfSp500Comparison.currentPrice = sp500Quote.regularMarketPrice;
-        }
-      } catch {
-        try {
-          const spyQuote = await yahooFinance.quote('SPY');
-          if (spyQuote && spyQuote.regularMarketPrice) {
-            perfSp500Comparison.currentPrice = spyQuote.regularMarketPrice;
-          }
-        } catch {
-          // ignore
-        }
-      }
-    } catch {
-      // ignore
-    }
 
     // Rendimientos anuales históricos (años anteriores al actual)
     const currentYear = perfToday.getFullYear();

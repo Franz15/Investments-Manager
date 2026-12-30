@@ -5,13 +5,17 @@ const db = vi.hoisted(() => ({ txs: [], subAccount: null }));
 
 // Query de Mongoose simulada: encadena populate() y se resuelve con `value`.
 const query = vi.hoisted(() => (value) => {
-  const q = { populate: () => q, then: (ok, ko) => Promise.resolve(value).then(ok, ko) };
+  const q = {
+    populate: () => q,
+    lean: () => q,
+    then: (ok, ko) => Promise.resolve(value).then(ok, ko),
+  };
   return q;
 });
 
 vi.mock('../models/Transaction.js', () => ({
   default: {
-    find: vi.fn(async () => db.txs),
+    find: vi.fn(() => query(db.txs)),
     findOne: vi.fn(async (q) => db.txs.find((t) => t._id === q._id) || null),
     findOneAndUpdate: vi.fn((q, update) => {
       const t = db.txs.find((x) => x._id === q._id);

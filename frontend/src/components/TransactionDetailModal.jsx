@@ -16,6 +16,7 @@ import api from '../services/api';
 import { useTranslation } from '../contexts/TranslationContext';
 import ConfirmDeleteModal from './ConfirmDeleteModal';
 import ReceiptSection from './ReceiptSection';
+import { numberFormat } from '../utils/format';
 
 const TransactionDetailModal = ({ isOpen, onClose, transaction, onUpdate, onDelete }) => {
   const { t } = useTranslation();
@@ -170,7 +171,7 @@ const TransactionDetailModal = ({ isOpen, onClose, transaction, onUpdate, onDele
 
   const toCents = (v) => Math.round((parseFloat(v) || 0) * 100);
   const fmtMoney = (n) =>
-    new Intl.NumberFormat('es-ES', {
+    numberFormat({
       style: 'currency',
       currency: transaction?.currency || 'EUR',
     }).format(n);
@@ -232,6 +233,7 @@ const TransactionDetailModal = ({ isOpen, onClose, transaction, onUpdate, onDele
         onClick={() => setLightboxOpen(false)}
       >
         <button
+          aria-label={t('common.close')}
           className="absolute top-4 right-4 text-white hover:text-gray-300"
           onClick={() => setLightboxOpen(false)}
         >
@@ -260,7 +262,7 @@ const TransactionDetailModal = ({ isOpen, onClose, transaction, onUpdate, onDele
     splitRows.every((r) => r.category && toCents(r.amount) > 0);
 
   const mainModal = createPortal(
-    <div className="fixed inset-0 bg-black bg-opacity-50 dark:bg-opacity-70 flex items-center justify-center z-50 p-4">
+    <div className="modal-overlay p-4">
       <div className="modal-content max-w-2xl w-full max-h-[90dvh] overflow-y-auto">
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100">
@@ -287,6 +289,8 @@ const TransactionDetailModal = ({ isOpen, onClose, transaction, onUpdate, onDele
               </>
             )}
             <button
+              aria-label={t('common.close')}
+              data-modal-close
               onClick={onClose}
               className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
             >
@@ -394,12 +398,10 @@ const TransactionDetailModal = ({ isOpen, onClose, transaction, onUpdate, onDele
               {formData.tags.length > 0 && (
                 <div className="flex flex-wrap gap-1.5 mb-2">
                   {formData.tags.map((tag) => (
-                    <span
-                      key={tag}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400"
-                    >
+                    <span key={tag} className="tag gap-1">
                       {tag}
                       <button
+                        aria-label={t('common.delete')}
                         type="button"
                         onClick={() =>
                           setFormData((prev) => ({
@@ -458,8 +460,8 @@ const TransactionDetailModal = ({ isOpen, onClose, transaction, onUpdate, onDele
                   <option value="">{t('quickTransaction.noDebt')}</option>
                   {activeDebts.map((debt) => (
                     <option key={debt._id} value={debt._id}>
-                      {debt.name} —{' '}
-                      {new Intl.NumberFormat('es-ES', {
+                      {debt.name} ·{' '}
+                      {numberFormat({
                         style: 'currency',
                         currency: 'EUR',
                       }).format(debt.remainingAmount)}{' '}
@@ -575,7 +577,7 @@ const TransactionDetailModal = ({ isOpen, onClose, transaction, onUpdate, onDele
                   }`}
                 >
                   {transaction.type === 'income' ? '+' : '-'}
-                  {new Intl.NumberFormat('es-ES', {
+                  {numberFormat({
                     style: 'currency',
                     currency: transaction.currency,
                   }).format(transaction.amount)}
@@ -715,10 +717,7 @@ const TransactionDetailModal = ({ isOpen, onClose, transaction, onUpdate, onDele
                     >
                       <span>{p.category}</span>
                       {p.tags?.map((tag) => (
-                        <span
-                          key={tag}
-                          className="px-2 py-0.5 rounded-full text-xs bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400"
-                        >
+                        <span key={tag} className="tag">
                           {tag}
                         </span>
                       ))}
@@ -757,10 +756,7 @@ const TransactionDetailModal = ({ isOpen, onClose, transaction, onUpdate, onDele
                 </label>
                 <div className="flex flex-wrap gap-1.5">
                   {transaction.tags.map((tag) => (
-                    <span
-                      key={tag}
-                      className="px-2 py-0.5 rounded-full text-xs bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400"
-                    >
+                    <span key={tag} className="tag">
                       {tag}
                     </span>
                   ))}
@@ -809,7 +805,7 @@ const TransactionDetailModal = ({ isOpen, onClose, transaction, onUpdate, onDele
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                   {t('quickTransaction.linkedDebt')}
                 </label>
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-sm bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded text-sm bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400">
                   <Link className="h-3.5 w-3.5" />
                   {transaction.debt?.name || '-'}
                 </span>

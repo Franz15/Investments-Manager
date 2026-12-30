@@ -29,8 +29,7 @@ import {
   Bar,
 } from 'recharts';
 import DatePicker from 'react-datepicker';
-import 'react-datepicker/dist/react-datepicker.css';
-import { formatPrice } from '../utils/format';
+import { formatPrice, numberFormat, formatDecimal } from '../utils/format';
 import { es } from 'date-fns/locale';
 import api from '../services/api';
 import LoadingSpinner from '../components/LoadingSpinner';
@@ -45,7 +44,7 @@ const ChartTooltip = ({ active, payload, label, labelLabel = 'Fecha', valueForma
   return (
     <div className={`${bg} border rounded-xl shadow-xl px-4 py-3 min-w-[140px]`}>
       {label && (
-        <p className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-2 uppercase tracking-wide">
+        <p className="text-[13px] font-medium text-gray-500 dark:text-gray-400 mb-2">
           {labelLabel}: {label}
         </p>
       )}
@@ -884,7 +883,7 @@ const Investments = () => {
     const labels = {
       creation: 'Creación',
       add: t('investments.actions.addCapital'),
-      withdraw: 'Retirar Capital',
+      withdraw: 'Retirar capital',
       update: 'Actualización',
       split: t('investments.split.operation'),
     };
@@ -1008,7 +1007,7 @@ const Investments = () => {
       if (response.data.message && response.data.message.includes('completamente')) {
         alert(
           t('investments.modals.errors.withdrawSuccess', {
-            amount: new Intl.NumberFormat('es-ES', {
+            amount: numberFormat({
               style: 'currency',
               currency: selectedInvestment.currency,
             }).format(response.data.saleAmount),
@@ -1065,16 +1064,6 @@ const Investments = () => {
     }
     if (fixedIncomeSubtype === 'medium') {
       return t('investments.assetClassLabels.fixedIncomeSubtypeMedium');
-    }
-    return '';
-  };
-
-  const getFixedIncomeSubtypeTone = (fixedIncomeSubtype) => {
-    if (fixedIncomeSubtype === 'short') {
-      return 'bg-blue-50 text-blue-700 dark:bg-blue-950 dark:text-blue-200';
-    }
-    if (fixedIncomeSubtype === 'medium') {
-      return 'bg-blue-200 text-blue-900 dark:bg-blue-800 dark:text-blue-100';
     }
     return '';
   };
@@ -1192,10 +1181,9 @@ const Investments = () => {
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:justify-between sm:items-center">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100">
+          <h1 className="text-2xl font-semibold text-gray-900 dark:text-gray-100">
             {t('investments.title')}
           </h1>
-          <p className="text-gray-600 dark:text-gray-400 mt-1">{t('investments.subtitle')}</p>
         </div>
         <div className="flex gap-2 w-full sm:w-auto">
           <button
@@ -1251,61 +1239,21 @@ const Investments = () => {
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         {/* Botones de vista */}
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => setInvestmentView('active')}
-            className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
-              investmentView === 'active'
-                ? 'text-white'
-                : 'bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700'
-            }`}
-            style={
-              investmentView === 'active'
-                ? {
-                    backgroundColor: 'var(--user-color-600)',
-                  }
-                : undefined
-            }
-            onMouseEnter={(e) => {
-              if (investmentView === 'active') {
-                e.currentTarget.style.backgroundColor = 'var(--user-color-700)';
-              }
-            }}
-            onMouseLeave={(e) => {
-              if (investmentView === 'active') {
-                e.currentTarget.style.backgroundColor = 'var(--user-color-600)';
-              }
-            }}
-          >
-            {t('investments.views.active')}
-          </button>
-          <button
-            onClick={() => setInvestmentView('closed')}
-            className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
-              investmentView === 'closed'
-                ? 'text-white'
-                : 'bg-gray-100 text-gray-700 hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700'
-            }`}
-            style={
-              investmentView === 'closed'
-                ? {
-                    backgroundColor: 'var(--user-color-600)',
-                  }
-                : undefined
-            }
-            onMouseEnter={(e) => {
-              if (investmentView === 'closed') {
-                e.currentTarget.style.backgroundColor = 'var(--user-color-700)';
-              }
-            }}
-            onMouseLeave={(e) => {
-              if (investmentView === 'closed') {
-                e.currentTarget.style.backgroundColor = 'var(--user-color-600)';
-              }
-            }}
-          >
-            {t('investments.views.closed')}
-          </button>
+        <div className="flex gap-1 bg-gray-100 dark:bg-gray-800 rounded p-1">
+          {['active', 'closed'].map((view) => (
+            <button
+              key={view}
+              onClick={() => setInvestmentView(view)}
+              aria-pressed={investmentView === view}
+              className={`px-3 py-1.5 rounded text-sm font-medium transition-colors ${
+                investmentView === view
+                  ? 'bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 shadow-sm'
+                  : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'
+              }`}
+            >
+              {t(`investments.views.${view}`)}
+            </button>
+          ))}
         </div>
 
         {/* Resumen inline a la derecha */}
@@ -1325,7 +1273,7 @@ const Investments = () => {
               totals.totalContributed > 0 ? (totalResult / totals.totalContributed) * 100 : 0;
             const isPositive = totalResult >= 0;
             const fmt = (v) =>
-              new Intl.NumberFormat('es-ES', {
+              numberFormat({
                 style: 'currency',
                 currency: 'EUR',
                 maximumFractionDigits: 0,
@@ -1363,7 +1311,7 @@ const Investments = () => {
                   {fmt(totalResult)}
                   <span className="ml-1 font-semibold text-xs">
                     ({isPositive ? '+' : ''}
-                    {totalResultPercent.toFixed(2)}%)
+                    {formatDecimal(totalResultPercent, 2)}%)
                   </span>
                 </span>
               </div>
@@ -1389,7 +1337,7 @@ const Investments = () => {
             const totalPLPercent = invested > 0 ? (totals.totalPL / invested) * 100 : 0;
             const isPositive = totals.totalPL >= 0;
             const fmt = (v) =>
-              new Intl.NumberFormat('es-ES', {
+              numberFormat({
                 style: 'currency',
                 currency: 'EUR',
                 maximumFractionDigits: 0,
@@ -1419,7 +1367,7 @@ const Investments = () => {
                   {fmt(totals.totalPL)}
                   <span className="ml-1 font-semibold text-xs">
                     ({isPositive ? '+' : ''}
-                    {totalPLPercent.toFixed(2)}%)
+                    {formatDecimal(totalPLPercent, 2)}%)
                   </span>
                 </span>
               </div>
@@ -1441,7 +1389,7 @@ const Investments = () => {
           return (
             <div
               key={investment._id}
-              className="card cursor-pointer hover:shadow-lg transition-shadow flex flex-col"
+              className="card cursor-pointer flex flex-col"
               onClick={async (e) => {
                 if (
                   e.target.tagName === 'BUTTON' ||
@@ -1473,7 +1421,7 @@ const Investments = () => {
                     {investment.name}
                   </h3>
                   {investment.status === 'closed' && (
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-gray-200 text-gray-700 dark:bg-gray-700 dark:text-gray-200">
+                    <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-medium bg-gray-200 text-gray-700 dark:bg-gray-700 dark:text-gray-200">
                       {t('investments.badges.closed')}
                     </span>
                   )}
@@ -1488,7 +1436,7 @@ const Investments = () => {
                     )}
                     <span>{getTypeLabel(investment.type, investment.isAutomatedPortfolio)}</span>
                   </span>
-                  <span className="flex items-center gap-3 shrink-0 text-xs">
+                  <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
                     {(investment.symbol || investment.isin) &&
                       !investment.isAutomatedPortfolio &&
                       investment.status !== 'closed' && (
@@ -1531,6 +1479,7 @@ const Investments = () => {
                       )}
                     {(investment.symbol || investment.isin) &&
                       !investment.isAutomatedPortfolio &&
+                      !investment.dcaEnabled &&
                       investment.status !== 'closed' && (
                         <span className="text-gray-300 dark:text-gray-600" aria-hidden>
                           ·
@@ -1540,7 +1489,7 @@ const Investments = () => {
                       <span className="flex items-center gap-1.5">
                         <span className="text-green-600 dark:text-green-400 font-medium">DCA:</span>
                         <span>
-                          {new Intl.NumberFormat('es-ES', {
+                          {numberFormat({
                             style: 'currency',
                             currency: investment.currency || 'EUR',
                             notation: 'compact',
@@ -1605,41 +1554,30 @@ const Investments = () => {
                 </div>
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {investment.isAutomatedPortfolio && (
-                    <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-indigo-100 dark:bg-indigo-900 text-indigo-800 dark:text-indigo-200">
+                    <span className="tag">
                       {t('investments.investmentTypes.automatedPortfolio')}
-                    </span>
-                  )}
-                  {investment.dcaEnabled && (
-                    <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-green-100 dark:bg-green-900 text-green-800 dark:text-green-200">
-                      {t('investments.dca.enabled')}
                     </span>
                   )}
                   {investment.assetClass === 'fixed_income' && (
                     <>
-                      <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-blue-100 dark:bg-blue-900 text-blue-800 dark:text-blue-200">
+                      <span className="tag tag-fixed">
                         {t('investments.assetClassLabels.fixedIncome')}
                       </span>
                       {getFixedIncomeSubtypeLabel(investment.fixedIncomeSubtype) && (
-                        <span
-                          className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${getFixedIncomeSubtypeTone(
-                            investment.fixedIncomeSubtype
-                          )}`}
-                        >
+                        <span className="tag">
                           {getFixedIncomeSubtypeLabel(investment.fixedIncomeSubtype)}
                         </span>
                       )}
                     </>
                   )}
                   {investment.assetClass === 'variable_income' && (
-                    <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-green-100 dark:bg-green-900 text-green-800 dark:text-green-200">
+                    <span className="tag tag-variable">
                       {t('investments.assetClassLabels.variableIncome')}
                     </span>
                   )}
                   {investment.assetClass === 'mixed' && (
                     <>
-                      <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-purple-100 dark:bg-purple-900 text-purple-800 dark:text-purple-200">
-                        {t('investments.assetClassLabels.mixed')}
-                      </span>
+                      <span className="tag">{t('investments.assetClassLabels.mixed')}</span>
                       <span className="text-[10px] text-gray-600 dark:text-gray-400 self-center">
                         {t('investments.assetClassLabels.fixedIncomeShort')}{' '}
                         {investment.fixedIncomePercentage || 0}% ·{' '}
@@ -1649,7 +1587,7 @@ const Investments = () => {
                     </>
                   )}
                   {investment.isAlternative && (
-                    <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-amber-100 dark:bg-amber-900 text-amber-800 dark:text-amber-200">
+                    <span className="tag tag-alternative">
                       {t('investments.assetClassLabels.alternative')}
                     </span>
                   )}
@@ -1657,13 +1595,13 @@ const Investments = () => {
               </div>
 
               {/* Resumen destacado: valor total + P&L */}
-              <div className="flex justify-between items-baseline gap-3 mb-3 px-1">
+              <div className="flex justify-between items-start gap-x-3 mb-3">
                 <div>
                   <p className="text-xs text-gray-500 dark:text-gray-400 mb-0.5">
                     {t('investments.cardLabels.totalValue')}
                   </p>
                   <p className="text-xl font-bold text-gray-900 dark:text-gray-100 tabular-nums">
-                    {new Intl.NumberFormat('es-ES', {
+                    {numberFormat({
                       style: 'currency',
                       currency: investment.currency,
                       minimumFractionDigits: 2,
@@ -1676,7 +1614,7 @@ const Investments = () => {
                     {t('investments.cardLabels.profitLoss')}
                   </p>
                   <p
-                    className={`text-lg font-bold tabular-nums flex items-center justify-end gap-1 ${
+                    className={`text-lg font-bold tabular-nums flex flex-wrap items-center justify-end gap-x-1 ${
                       profitLoss >= 0
                         ? 'text-green-600 dark:text-green-400'
                         : 'text-red-600 dark:text-red-400'
@@ -1687,7 +1625,7 @@ const Investments = () => {
                     ) : (
                       <TrendingDown className="h-4 w-4 shrink-0" />
                     )}
-                    {new Intl.NumberFormat('es-ES', {
+                    {numberFormat({
                       style: 'currency',
                       currency: investment.currency,
                       minimumFractionDigits: 2,
@@ -1695,14 +1633,14 @@ const Investments = () => {
                     }).format(profitLoss)}
                     <span className="text-sm font-semibold opacity-90">
                       ({profitLossPercent >= 0 ? '+' : ''}
-                      {profitLossPercent.toFixed(2)}%)
+                      {formatDecimal(profitLossPercent, 2)}%)
                     </span>
                   </p>
                 </div>
               </div>
 
               {/* Bloque datos financieros (detalle) */}
-              <div className="bg-gray-50 dark:bg-[#2c2c2e]/50 rounded-lg p-4 flex-shrink-0">
+              <div className="bg-gray-50 dark:bg-gray-800/60 rounded-lg p-4 flex-shrink-0">
                 {investment.isAutomatedPortfolio ? (
                   <>
                     <div className="space-y-2 text-sm">
@@ -1711,7 +1649,7 @@ const Investments = () => {
                           {t('investments.form.investedAmount')}:
                         </span>
                         <span className="font-medium text-gray-900 dark:text-gray-100 tabular-nums">
-                          {new Intl.NumberFormat('es-ES', {
+                          {numberFormat({
                             style: 'currency',
                             currency: investment.currency,
                           }).format(investment.quantity)}
@@ -1747,7 +1685,7 @@ const Investments = () => {
                         {t('investments.cardLabels.quantity')}:
                       </span>
                       <span className="font-medium text-gray-900 dark:text-gray-100 tabular-nums">
-                        {investment.quantity}
+                        {numberFormat({ maximumFractionDigits: 8 }).format(investment.quantity)}
                       </span>
                     </div>
                     {investment.averagePurchasePrice != null && (
@@ -1775,7 +1713,7 @@ const Investments = () => {
               {/* Distribución por cuentas (multicuenta o cuenta única) */}
               {(hasAllocations || hasSingleAccount) && (
                 <div className="mt-3 flex-shrink-0">
-                  <p className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wide mb-1.5">
+                  <p className="text-[13px] font-medium text-gray-500 dark:text-gray-400 mb-1.5">
                     {t('investments.detail.allocationsLabel')}
                   </p>
                   <div className="space-y-1 text-sm">
@@ -1793,7 +1731,7 @@ const Investments = () => {
                             totalAllocated > 0
                               ? ((allocation.amount || 0) / totalAllocated) * 100
                               : 0;
-                          const amountStr = new Intl.NumberFormat('es-ES', {
+                          const amountStr = numberFormat({
                             style: 'currency',
                             currency: investment.currency || 'EUR',
                             maximumFractionDigits: 0,
@@ -1811,7 +1749,9 @@ const Investments = () => {
                               <span className="shrink-0 text-gray-500 dark:text-gray-400 tabular-nums">
                                 {amountStr}
                                 {investment.allocations.length > 1 && totalAllocated > 0 && (
-                                  <span className="ml-1 text-xs">({percentage.toFixed(0)}%)</span>
+                                  <span className="ml-1 text-xs">
+                                    ({formatDecimal(percentage, 0)}%)
+                                  </span>
                                 )}
                               </span>
                             </div>
@@ -1837,7 +1777,7 @@ const Investments = () => {
               )}
 
               {/* Acciones */}
-              <div className="flex gap-1.5 mt-auto pt-4 flex-shrink-0 flex-wrap">
+              <div className="flex justify-between gap-1 mt-auto pt-3 -mx-2 -mb-2 flex-shrink-0">
                 {investment.status !== 'closed' && (
                   <>
                     <button
@@ -1845,7 +1785,7 @@ const Investments = () => {
                         e.stopPropagation();
                         handleAddToInvestment(investment);
                       }}
-                      className="px-2.5 py-2 bg-green-100 dark:bg-green-900 text-green-700 dark:text-green-200 rounded-lg hover:bg-green-200 dark:hover:bg-green-800 transition-colors"
+                      className="btn-icon btn-icon-add"
                       title={t('investments.actions.addCapitalTooltip')}
                     >
                       <PlusCircle className="h-4 w-4" />
@@ -1855,7 +1795,7 @@ const Investments = () => {
                         e.stopPropagation();
                         handleSellInvestment(investment);
                       }}
-                      className="px-2.5 py-2 bg-orange-100 dark:bg-orange-900 text-orange-700 dark:text-orange-200 rounded-lg hover:bg-orange-200 dark:hover:bg-orange-800 transition-colors"
+                      className="btn-icon btn-icon-sell"
                       title={t('investments.actions.sellTooltip')}
                     >
                       <MinusCircle className="h-4 w-4" />
@@ -1865,7 +1805,7 @@ const Investments = () => {
                         e.stopPropagation();
                         handleCloseClick(investment);
                       }}
-                      className="px-2.5 py-2 bg-red-100 dark:bg-red-900 text-red-700 dark:text-red-200 rounded-lg hover:bg-red-200 dark:hover:bg-red-800 transition-colors"
+                      className="btn-icon btn-icon-danger"
                       title={t('investments.actions.closeTooltip')}
                     >
                       <X className="h-4 w-4" />
@@ -1882,7 +1822,7 @@ const Investments = () => {
                             notes: '',
                           });
                         }}
-                        className="px-2.5 py-2 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-200 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
+                        className="btn-icon"
                         title={t('investments.split.tooltip')}
                       >
                         <Split className="h-4 w-4" />
@@ -1893,15 +1833,15 @@ const Investments = () => {
                         e.stopPropagation();
                         handleUpdateValue(investment);
                       }}
-                      className={`flex-1 min-w-[100px] btn-secondary flex items-center justify-center text-xs px-2 ${investment.isAutomatedPortfolio ? 'bg-blue-100 dark:bg-blue-900/30 hover:bg-blue-200 dark:hover:bg-blue-900/50' : ''}`}
+                      className="btn-icon"
                       title={
                         investment.isAutomatedPortfolio
                           ? t('investments.actions.updateValueTooltip')
                           : t('investments.actions.updateTooltip')
                       }
                     >
-                      <RefreshCw className="h-3.5 w-3.5 mr-1 flex-shrink-0" />
-                      <span className="truncate">
+                      <RefreshCw className="h-4 w-4" />
+                      <span className="sr-only">
                         {investment.isAutomatedPortfolio
                           ? t('investments.actions.updateValue')
                           : t('investments.actions.update')}
@@ -1912,7 +1852,7 @@ const Investments = () => {
                         e.stopPropagation();
                         handleEdit(investment);
                       }}
-                      className="px-2.5 py-2 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors"
+                      className="btn-icon"
                       title={t('investments.actions.edit')}
                     >
                       <Edit className="h-4 w-4" />
@@ -1924,7 +1864,7 @@ const Investments = () => {
                     e.stopPropagation();
                     handleViewHistory(investment);
                   }}
-                  className="px-2.5 py-2 bg-blue-100 dark:bg-blue-900 text-blue-700 dark:text-blue-200 rounded-lg hover:bg-blue-200 dark:hover:bg-blue-800 transition-colors"
+                  className="btn-icon"
                   title={t('investments.actions.viewHistory')}
                 >
                   <History className="h-4 w-4" />
@@ -1959,7 +1899,7 @@ const Investments = () => {
                 <div className="flex-1 overflow-y-auto space-y-6 -mr-3 pr-3">
                   {/* Sección: Ubicación */}
                   <div className="space-y-4">
-                    <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100 uppercase tracking-wide border-b border-gray-200 dark:border-gray-700 pb-2 flex items-center gap-2">
+                    <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100 border-b border-gray-200 dark:border-gray-700 pb-2 flex items-center gap-2">
                       <CreditCard className="h-4 w-4" />
                       {t('investments.form.location')}
                     </h3>
@@ -2120,14 +2060,14 @@ const Investments = () => {
                       <div className="flex flex-col gap-1 text-xs text-gray-500 dark:text-gray-400">
                         <span>
                           {t('investments.form.allocationsTotal')}:{' '}
-                          {new Intl.NumberFormat('es-ES', {
+                          {numberFormat({
                             style: 'currency',
                             currency: formData.currency || 'EUR',
                           }).format(totalAllocatedAmount || 0)}
                         </span>
                         <span>
                           {t('investments.form.summary.investedAmount')}{' '}
-                          {new Intl.NumberFormat('es-ES', {
+                          {numberFormat({
                             style: 'currency',
                             currency: formData.currency || 'EUR',
                           }).format(investmentAmount || 0)}
@@ -2141,9 +2081,9 @@ const Investments = () => {
                     </div>
                   </div>
 
-                  {/* Sección: Información Básica */}
+                  {/* Sección: Información básica */}
                   <div className="space-y-4">
-                    <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100 uppercase tracking-wide border-b border-gray-200 dark:border-gray-700 pb-2 flex items-center gap-2">
+                    <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100 border-b border-gray-200 dark:border-gray-700 pb-2 flex items-center gap-2">
                       <TrendingUp className="h-4 w-4" />
                       {t('investments.form.basicInfo')}
                     </h3>
@@ -2334,7 +2274,7 @@ const Investments = () => {
 
                   {/* Sección: Datos Financieros */}
                   <div className="space-y-4">
-                    <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100 uppercase tracking-wide border-b border-gray-200 dark:border-gray-700 pb-2 flex items-center gap-2">
+                    <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100 border-b border-gray-200 dark:border-gray-700 pb-2 flex items-center gap-2">
                       <DollarSign className="h-4 w-4" />
                       {t('investments.form.financialData')}
                     </h3>
@@ -2670,7 +2610,7 @@ const Investments = () => {
                                     {t('investments.form.summary.currentAmount')}:
                                   </span>
                                   <span className="text-lg font-bold text-blue-600 dark:text-blue-400">
-                                    {new Intl.NumberFormat('es-ES', {
+                                    {numberFormat({
                                       style: 'currency',
                                       currency: formData.currency || 'EUR',
                                     }).format(formData.currentPrice)}
@@ -2682,7 +2622,7 @@ const Investments = () => {
                                       {t('investments.form.summary.investedAmount')}:
                                     </span>
                                     <span className="font-medium text-gray-700 dark:text-gray-300">
-                                      {new Intl.NumberFormat('es-ES', {
+                                      {numberFormat({
                                         style: 'currency',
                                         currency: formData.currency || 'EUR',
                                       }).format(formData.purchasePrice)}
@@ -2696,12 +2636,12 @@ const Investments = () => {
                                       className={`font-semibold ${profitLoss >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}
                                     >
                                       {profitLoss >= 0 ? '+' : ''}
-                                      {new Intl.NumberFormat('es-ES', {
+                                      {numberFormat({
                                         style: 'currency',
                                         currency: formData.currency || 'EUR',
                                       }).format(profitLoss)}{' '}
                                       ({profitLossPercent >= 0 ? '+' : ''}
-                                      {profitLossPercent.toFixed(2)}%)
+                                      {formatDecimal(profitLossPercent, 2)}%)
                                     </span>
                                   </div>
                                 </div>
@@ -2720,7 +2660,7 @@ const Investments = () => {
                                     {t('investments.form.summary.calculatedTotal')}
                                   </span>
                                   <span className="text-lg font-bold text-blue-600 dark:text-blue-400">
-                                    {new Intl.NumberFormat('es-ES', {
+                                    {numberFormat({
                                       style: 'currency',
                                       currency: formData.currency || 'EUR',
                                     }).format(effectiveQuantity * formData.currentPrice)}
@@ -2733,7 +2673,7 @@ const Investments = () => {
                                         {t('investments.form.summary.investedCapital')}
                                       </span>
                                       <span className="font-medium text-gray-700 dark:text-gray-300">
-                                        {new Intl.NumberFormat('es-ES', {
+                                        {numberFormat({
                                           style: 'currency',
                                           currency: formData.currency || 'EUR',
                                         }).format(investedCapital)}
@@ -2771,12 +2711,12 @@ const Investments = () => {
                                             className={`font-semibold ${profitLoss >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}
                                           >
                                             {profitLoss >= 0 ? '+' : ''}
-                                            {new Intl.NumberFormat('es-ES', {
+                                            {numberFormat({
                                               style: 'currency',
                                               currency: formData.currency || 'EUR',
                                             }).format(profitLoss)}{' '}
                                             ({profitLossPercent >= 0 ? '+' : ''}
-                                            {profitLossPercent.toFixed(2)}%)
+                                            {formatDecimal(profitLossPercent, 2)}%)
                                           </span>
                                         </div>
                                       );
@@ -2791,15 +2731,15 @@ const Investments = () => {
                     )}
                   </div>
 
-                  {/* Sección: Fechas y Clasificación */}
+                  {/* Sección: Fechas y clasificación */}
                   <div className="space-y-4">
-                    <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100 uppercase tracking-wide border-b border-gray-200 dark:border-gray-700 pb-2 flex items-center gap-2">
+                    <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100 border-b border-gray-200 dark:border-gray-700 pb-2 flex items-center gap-2">
                       <Calendar className="h-4 w-4" />
-                      Fechas y Clasificación
+                      Fechas y clasificación
                     </h3>
                     <div>
                       <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                        Fecha de Compra <span className="text-red-500">*</span>
+                        Fecha de compra <span className="text-red-500">*</span>
                       </label>
                       <DatePicker
                         selected={formData.purchaseDate ? new Date(formData.purchaseDate) : null}
@@ -2829,7 +2769,7 @@ const Investments = () => {
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                        Clase de Activo <span className="text-red-500">*</span>
+                        Clase de activo <span className="text-red-500">*</span>
                       </label>
                       <select
                         className="input-field"
@@ -2965,11 +2905,11 @@ const Investments = () => {
                     )}
                   </div>
 
-                  {/* Sección: Información Adicional */}
+                  {/* Sección: Información adicional */}
                   <div className="space-y-4">
-                    <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100 uppercase tracking-wide border-b border-gray-200 dark:border-gray-700 pb-2 flex items-center gap-2">
+                    <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100 border-b border-gray-200 dark:border-gray-700 pb-2 flex items-center gap-2">
                       <FileText className="h-4 w-4" />
-                      Información Adicional
+                      Información adicional
                     </h3>
                     <div>
                       <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
@@ -3116,6 +3056,7 @@ const Investments = () => {
                     {editingInvestment ? 'Actualizar' : 'Crear'}
                   </button>
                   <button
+                    data-modal-close
                     type="button"
                     onClick={() => {
                       setShowModal(false);
@@ -3209,14 +3150,14 @@ const Investments = () => {
                       <div className="flex justify-between text-sm mb-1">
                         <span className="text-gray-600 dark:text-gray-400">Monto invertido:</span>
                         <span className="font-medium text-gray-900 dark:text-gray-100">
-                          {new Intl.NumberFormat('es-ES', {
+                          {numberFormat({
                             style: 'currency',
                             currency: selectedInvestment.currency,
                           }).format(selectedInvestment.quantity)}
                         </span>
                       </div>
                       <div className="flex justify-between text-sm">
-                        <span className="text-gray-600 dark:text-gray-400">Ganancia/Pérdida:</span>
+                        <span className="text-gray-600 dark:text-gray-400">Ganancia/pérdida:</span>
                         <span
                           className={`font-medium ${updateFormData.currentPrice - selectedInvestment.quantity >= 0 ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400'}`}
                         >
@@ -3225,11 +3166,12 @@ const Investments = () => {
                             selectedInvestment.currency
                           )}{' '}
                           (
-                          {(
+                          {formatDecimal(
                             ((updateFormData.currentPrice - selectedInvestment.quantity) /
                               selectedInvestment.quantity) *
-                            100
-                          ).toFixed(2)}
+                              100,
+                            2
+                          )}
                           %)
                         </span>
                       </div>
@@ -3257,7 +3199,7 @@ const Investments = () => {
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                        Precio Actual
+                        Precio actual
                       </label>
                       <input
                         type="number"
@@ -3348,12 +3290,6 @@ const Investments = () => {
                         }))}
                         margin={{ top: 10, right: 10, left: 0, bottom: 0 }}
                       >
-                        <defs>
-                          <linearGradient id="historyValueGradient" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0%" stopColor="#0ea5e9" stopOpacity={0.4} />
-                            <stop offset="100%" stopColor="#0ea5e9" stopOpacity={0.02} />
-                          </linearGradient>
-                        </defs>
                         <CartesianGrid
                           strokeDasharray="3 3"
                           stroke={isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)'}
@@ -3381,7 +3317,7 @@ const Investments = () => {
                           axisLine={false}
                           tickLine={false}
                           tickFormatter={(value) =>
-                            new Intl.NumberFormat('es-ES', {
+                            numberFormat({
                               style: 'currency',
                               currency: selectedInvestment.currency,
                               notation: 'compact',
@@ -3398,7 +3334,7 @@ const Investments = () => {
                               label={label}
                               labelLabel={t('investments.detail.date')}
                               valueFormatter={(v) =>
-                                new Intl.NumberFormat('es-ES', {
+                                numberFormat({
                                   style: 'currency',
                                   currency: selectedInvestment.currency,
                                 }).format(v)
@@ -3410,12 +3346,13 @@ const Investments = () => {
                         <Area
                           type="monotone"
                           dataKey="value"
-                          name="Valor Total"
-                          stroke="#0ea5e9"
+                          name="Valor total"
+                          stroke="var(--user-color-500)"
                           strokeWidth={2}
-                          fill="url(#historyValueGradient)"
+                          fill="var(--user-color-500)"
+                          fillOpacity={0.1}
                           dot={false}
-                          activeDot={{ r: 4, strokeWidth: 2, fill: 'white' }}
+                          activeDot={{ r: 4, strokeWidth: 0 }}
                           isAnimationActive
                           animationDuration={800}
                           animationEasing="ease-out"
@@ -3439,11 +3376,11 @@ const Investments = () => {
                           )}
                           <th className="text-right py-2 text-gray-700 dark:text-gray-300">
                             {selectedInvestment.isAutomatedPortfolio
-                              ? 'Valor Total'
-                              : 'Precio Unitario'}
+                              ? 'Valor total'
+                              : 'Precio unitario'}
                           </th>
                           <th className="text-right py-2 text-gray-700 dark:text-gray-300">
-                            Valor Total
+                            Valor total
                           </th>
                           {investmentHistory.some((h) => h.notes) && (
                             <th className="text-left py-2 text-gray-700 dark:text-gray-300">
@@ -3485,14 +3422,14 @@ const Investments = () => {
                             </td>
                             {!selectedInvestment.isAutomatedPortfolio && (
                               <td className="text-right py-2 text-gray-600 dark:text-gray-400">
-                                {entry.quantity}
+                                {numberFormat({ maximumFractionDigits: 8 }).format(entry.quantity)}
                               </td>
                             )}
                             <td className="text-right py-2 text-gray-600 dark:text-gray-400">
                               {formatPrice(entry.currentPrice, selectedInvestment.currency)}
                             </td>
                             <td className="text-right py-2 font-semibold text-gray-900 dark:text-gray-100">
-                              {new Intl.NumberFormat('es-ES', {
+                              {numberFormat({
                                 style: 'currency',
                                 currency: selectedInvestment.currency,
                               }).format(entry.totalValue)}
@@ -3506,14 +3443,14 @@ const Investments = () => {
                               <div className="flex items-center justify-center gap-2">
                                 <button
                                   onClick={() => handleEditHistoryEntry(entry)}
-                                  className="p-1 text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300"
+                                  className="btn-icon"
                                   title={t('investments.actions.edit')}
                                 >
                                   <Edit className="h-4 w-4" />
                                 </button>
                                 <button
                                   onClick={() => handleDeleteHistoryEntry(entry._id)}
-                                  className="p-1 text-red-600 hover:text-red-800 dark:text-red-400 dark:hover:text-red-300"
+                                  className="btn-icon btn-icon-danger"
                                   title={t('investments.actions.delete')}
                                 >
                                   <Trash2 className="h-4 w-4" />
@@ -3560,24 +3497,24 @@ const Investments = () => {
                             <div className="flex justify-between gap-3">
                               <span className="text-gray-500 dark:text-gray-400">Cantidad</span>
                               <span className="text-gray-700 dark:text-gray-300">
-                                {entry.quantity}
+                                {numberFormat({ maximumFractionDigits: 8 }).format(entry.quantity)}
                               </span>
                             </div>
                           )}
                           <div className="flex justify-between gap-3">
                             <span className="text-gray-500 dark:text-gray-400">
                               {selectedInvestment.isAutomatedPortfolio
-                                ? 'Valor Total'
-                                : 'Precio Unitario'}
+                                ? 'Valor total'
+                                : 'Precio unitario'}
                             </span>
                             <span className="text-gray-700 dark:text-gray-300">
                               {formatPrice(entry.currentPrice, selectedInvestment.currency)}
                             </span>
                           </div>
                           <div className="flex justify-between gap-3">
-                            <span className="text-gray-500 dark:text-gray-400">Valor Total</span>
+                            <span className="text-gray-500 dark:text-gray-400">Valor total</span>
                             <span className="font-semibold text-gray-900 dark:text-gray-100">
-                              {new Intl.NumberFormat('es-ES', {
+                              {numberFormat({
                                 style: 'currency',
                                 currency: selectedInvestment.currency,
                               }).format(entry.totalValue)}
@@ -3595,14 +3532,14 @@ const Investments = () => {
                         <div className="flex justify-end gap-1 mt-2 pt-2 border-t border-gray-100 dark:border-gray-800">
                           <button
                             onClick={() => handleEditHistoryEntry(entry)}
-                            className="p-1.5 text-blue-600 hover:text-blue-800 dark:text-blue-400 dark:hover:text-blue-300"
+                            className="btn-icon"
                             title={t('investments.actions.edit')}
                           >
                             <Edit className="h-4 w-4" />
                           </button>
                           <button
                             onClick={() => handleDeleteHistoryEntry(entry._id)}
-                            className="p-1.5 text-red-600 hover:text-red-800 dark:text-red-400 dark:hover:text-red-300"
+                            className="btn-icon btn-icon-danger"
                             title={t('investments.actions.delete')}
                           >
                             <Trash2 className="h-4 w-4" />
@@ -3660,7 +3597,7 @@ const Investments = () => {
                     <span className="font-semibold">
                       {t('investments.modals.addCapital.currentCapital')}
                     </span>{' '}
-                    {new Intl.NumberFormat('es-ES', {
+                    {numberFormat({
                       style: 'currency',
                       currency: selectedInvestment.currency,
                     }).format(selectedInvestment.quantity)}
@@ -3684,7 +3621,9 @@ const Investments = () => {
                     </p>
                     <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
                       {t('investments.modals.addCapital.currentQuantity', {
-                        quantity: selectedInvestment.quantity,
+                        quantity: numberFormat({ maximumFractionDigits: 8 }).format(
+                          selectedInvestment.quantity
+                        ),
                       })}
                     </p>
                   </div>
@@ -3886,7 +3825,7 @@ const Investments = () => {
                       Nuevo capital total:
                     </p>
                     <p className="text-lg font-bold text-green-600 dark:text-green-400">
-                      {new Intl.NumberFormat('es-ES', {
+                      {numberFormat({
                         style: 'currency',
                         currency: selectedInvestment.currency,
                       }).format(selectedInvestment.quantity + addFormData.quantity)}
@@ -3910,7 +3849,10 @@ const Investments = () => {
                         )}
                       </p>
                       <p className="text-xs text-gray-600 dark:text-gray-400 mt-1">
-                        Nueva cantidad total: {selectedInvestment.quantity + addFormData.quantity}{' '}
+                        Nueva cantidad total:{' '}
+                        {numberFormat({ maximumFractionDigits: 8 }).format(
+                          selectedInvestment.quantity + addFormData.quantity
+                        )}{' '}
                         unidades
                       </p>
                     </div>
@@ -3918,8 +3860,8 @@ const Investments = () => {
                 <div className="flex gap-3 pt-4">
                   <button type="submit" className="flex-1 btn-primary">
                     {selectedInvestment.isAutomatedPortfolio
-                      ? 'Añadir Capital'
-                      : 'Añadir a Inversión'}
+                      ? 'Añadir capital'
+                      : 'Añadir a inversión'}
                   </button>
                   <button
                     type="button"
@@ -3960,13 +3902,15 @@ const Investments = () => {
                     <p className="text-sm text-gray-700 dark:text-gray-300">
                       <span className="font-semibold">
                         {t('investments.modals.sellInvestment.availableQuantity', {
-                          quantity: selectedInvestment.quantity,
+                          quantity: numberFormat({ maximumFractionDigits: 8 }).format(
+                            selectedInvestment.quantity
+                          ),
                         })}
                       </span>
                     </p>
                     <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
                       <span className="font-semibold">
-                        {t('investments.modals.sellInvestment.averagePurchasePrice')}:
+                        {t('investments.modals.sellInvestment.averagePurchasePrice')}
                       </span>{' '}
                       {formatPrice(
                         selectedInvestment.averagePurchasePrice,
@@ -3979,9 +3923,9 @@ const Investments = () => {
                 <div className="mb-4 p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
                   <p className="text-sm text-gray-700 dark:text-gray-300">
                     <span className="font-semibold">
-                      {t('investments.modals.sellInvestment.availableAmount')}:
+                      {t('investments.modals.sellInvestment.availableAmount')}
                     </span>{' '}
-                    {new Intl.NumberFormat('es-ES', {
+                    {numberFormat({
                       style: 'currency',
                       currency: selectedInvestment.currency,
                     }).format(selectedInvestment.quantity)}
@@ -4101,8 +4045,8 @@ const Investments = () => {
                   />
                   <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
                     {selectedInvestment.isAutomatedPortfolio
-                      ? `Máximo: ${new Intl.NumberFormat('es-ES', { style: 'currency', currency: selectedInvestment.currency }).format(selectedInvestment.quantity)}`
-                      : `Máximo: ${selectedInvestment.quantity} unidades`}
+                      ? `Máximo: ${numberFormat({ style: 'currency', currency: selectedInvestment.currency }).format(selectedInvestment.quantity)}`
+                      : `Máximo: ${numberFormat({ maximumFractionDigits: 8 }).format(selectedInvestment.quantity)} unidades`}
                   </p>
                 </div>
                 {!selectedInvestment.isAutomatedPortfolio && (
@@ -4174,11 +4118,11 @@ const Investments = () => {
                     </p>
                     <p className="text-lg font-bold text-orange-600 dark:text-orange-400">
                       {selectedInvestment.isAutomatedPortfolio
-                        ? new Intl.NumberFormat('es-ES', {
+                        ? numberFormat({
                             style: 'currency',
                             currency: selectedInvestment.currency,
                           }).format(sellFormData.quantity)
-                        : new Intl.NumberFormat('es-ES', {
+                        : numberFormat({
                             style: 'currency',
                             currency: selectedInvestment.currency,
                           }).format(sellFormData.quantity * sellFormData.price)}
@@ -4187,7 +4131,9 @@ const Investments = () => {
                       sellFormData.quantity < selectedInvestment.quantity && (
                         <p className="text-xs text-gray-600 dark:text-gray-400 mt-1">
                           {t('investments.modals.sellInvestment.availableQuantity', {
-                            quantity: selectedInvestment.quantity - sellFormData.quantity,
+                            quantity: numberFormat({ maximumFractionDigits: 8 }).format(
+                              selectedInvestment.quantity - sellFormData.quantity
+                            ),
                           })}
                         </p>
                       )}
@@ -4202,7 +4148,7 @@ const Investments = () => {
                   <button
                     type="submit"
                     disabled={isFullWithdrawal}
-                    className={`flex-1 btn-primary bg-orange-600 hover:bg-orange-700 ${
+                    className={`flex-1 btn-primary ${
                       isFullWithdrawal ? 'opacity-50 cursor-not-allowed' : ''
                     }`}
                   >
@@ -4459,7 +4405,7 @@ const Investments = () => {
                 <div className="p-3 bg-gray-50 dark:bg-gray-700 rounded-lg text-sm text-gray-700 dark:text-gray-200">
                   <p className="font-medium">
                     {t('investments.closeConfirm.totalToWithdraw')}{' '}
-                    {new Intl.NumberFormat('es-ES', {
+                    {numberFormat({
                       style: 'currency',
                       currency: investmentToClose.currency || 'EUR',
                     }).format(
@@ -4473,7 +4419,7 @@ const Investments = () => {
                   </p>
                 </div>
                 <div className="flex gap-3 pt-2">
-                  <button type="submit" className="flex-1 btn-primary bg-red-600 hover:bg-red-700">
+                  <button type="submit" className="flex-1 btn-danger">
                     {t('investments.closeConfirm.confirm')}
                   </button>
                   <button
@@ -4656,7 +4602,7 @@ const Investments = () => {
                 )}
                 <div>
                   <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                    {selectedInvestment.isAutomatedPortfolio ? 'Valor Total' : 'Precio Unitario'}
+                    {selectedInvestment.isAutomatedPortfolio ? 'Valor total' : 'Precio unitario'}
                   </label>
                   <input
                     type="number"
@@ -4734,7 +4680,7 @@ const Investments = () => {
                 </div>
                 <div className="flex gap-3 pt-4">
                   <button type="submit" className="flex-1 btn-primary">
-                    Guardar Cambios
+                    Guardar cambios
                   </button>
                   <button
                     type="button"
@@ -4800,7 +4746,7 @@ const Investments = () => {
                 {/* Columna izquierda */}
                 <div className="space-y-4 overflow-y-auto pr-2 h-full">
                   {/* Información básica */}
-                  <div className="bg-gray-50 dark:bg-[#2c2c2e]/50 rounded p-4">
+                  <div className="bg-gray-50 dark:bg-gray-800/60 rounded p-4">
                     <h3 className="font-semibold text-gray-900 dark:text-gray-100 mb-3">
                       {t('investments.detail.basicInfo')}
                     </h3>
@@ -4864,12 +4810,14 @@ const Investments = () => {
                                       )}
                                       <span className="text-gray-500 dark:text-gray-400">
                                         •{' '}
-                                        {new Intl.NumberFormat('es-ES', {
+                                        {numberFormat({
                                           style: 'currency',
                                           currency: detailInvestment.currency || 'EUR',
                                         }).format(allocation.amount || 0)}
                                         {totalAllocated > 0 && (
-                                          <span className="ml-1">({percentage.toFixed(1)}%)</span>
+                                          <span className="ml-1">
+                                            ({formatDecimal(percentage, 1)}%)
+                                          </span>
                                         )}
                                       </span>
                                     </div>
@@ -4903,17 +4851,13 @@ const Investments = () => {
                           <div className="mt-1 flex items-center gap-2 flex-wrap">
                             {detailInvestment.assetClass === 'fixed_income' && (
                               <>
-                                <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-blue-100 dark:bg-blue-900 text-blue-800 dark:text-blue-200">
+                                <span className="tag tag-fixed">
                                   {t('investments.assetClassLabels.fixedIncome')}
                                 </span>
                                 {getFixedIncomeSubtypeLabel(
                                   detailInvestment.fixedIncomeSubtype
                                 ) && (
-                                  <span
-                                    className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${getFixedIncomeSubtypeTone(
-                                      detailInvestment.fixedIncomeSubtype
-                                    )}`}
-                                  >
+                                  <span className="tag">
                                     {getFixedIncomeSubtypeLabel(
                                       detailInvestment.fixedIncomeSubtype
                                     )}
@@ -4922,13 +4866,13 @@ const Investments = () => {
                               </>
                             )}
                             {detailInvestment.assetClass === 'variable_income' && (
-                              <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-green-100 dark:bg-green-900 text-green-800 dark:text-green-200">
+                              <span className="tag tag-variable">
                                 {t('investments.assetClassLabels.variableIncome')}
                               </span>
                             )}
                             {detailInvestment.assetClass === 'mixed' && (
                               <>
-                                <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-purple-100 dark:bg-purple-900 text-purple-800 dark:text-purple-200">
+                                <span className="tag">
                                   {t('investments.assetClassLabels.mixed')}
                                 </span>
                                 <span className="text-xs text-gray-600 dark:text-gray-400">
@@ -4940,7 +4884,7 @@ const Investments = () => {
                               </>
                             )}
                             {detailInvestment.isAlternative && (
-                              <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-amber-100 dark:bg-amber-900 text-amber-800 dark:text-amber-200">
+                              <span className="tag tag-alternative">
                                 {t('investments.assetClassLabels.alternative')}
                               </span>
                             )}
@@ -4949,7 +4893,7 @@ const Investments = () => {
                       )}
                       {detailInvestment.isAutomatedPortfolio && (
                         <div className="col-span-2">
-                          <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-indigo-100 dark:bg-indigo-900 text-indigo-800 dark:text-indigo-200">
+                          <span className="tag">
                             {t('investments.investmentTypes.automatedPortfolio')}
                           </span>
                         </div>
@@ -4958,7 +4902,7 @@ const Investments = () => {
                   </div>
 
                   {/* Información financiera */}
-                  <div className="bg-gray-50 dark:bg-[#2c2c2e]/50 rounded p-4">
+                  <div className="bg-gray-50 dark:bg-gray-800/60 rounded p-4">
                     <h3 className="font-semibold text-gray-900 dark:text-gray-100 mb-3">
                       {t('investments.detail.financialInfo')}
                     </h3>
@@ -4970,7 +4914,7 @@ const Investments = () => {
                               {t('investments.detail.amountInvested')}
                             </span>
                             <span className="font-medium text-gray-900 dark:text-gray-100">
-                              {new Intl.NumberFormat('es-ES', {
+                              {numberFormat({
                                 style: 'currency',
                                 currency: detailInvestment.currency,
                               }).format(
@@ -5048,7 +4992,7 @@ const Investments = () => {
                               {t('investments.detail.totalValueLabel')}
                             </span>
                             <span className="font-bold text-gray-900 dark:text-gray-100">
-                              {new Intl.NumberFormat('es-ES', {
+                              {numberFormat({
                                 style: 'currency',
                                 currency: detailInvestment.currency,
                               }).format(detailInvestment.quantity * detailInvestment.currentPrice)}
@@ -5057,7 +5001,7 @@ const Investments = () => {
                         </>
                       )}
                       <div className="flex justify-between pt-2 border-t border-gray-200 dark:border-gray-600">
-                        <span className="text-gray-600 dark:text-gray-400">Ganancia/Pérdida:</span>
+                        <span className="text-gray-600 dark:text-gray-400">Ganancia/pérdida:</span>
                         <span
                           className={`font-bold flex items-center ${
                             calculateProfitLoss(detailInvestment) >= 0
@@ -5070,12 +5014,12 @@ const Investments = () => {
                           ) : (
                             <TrendingDown className="h-4 w-4 mr-1" />
                           )}
-                          {new Intl.NumberFormat('es-ES', {
+                          {numberFormat({
                             style: 'currency',
                             currency: detailInvestment.currency,
                           }).format(calculateProfitLoss(detailInvestment))}
                           <span className="ml-2">
-                            ({calculateProfitLossPercentage(detailInvestment).toFixed(2)}
+                            ({formatDecimal(calculateProfitLossPercentage(detailInvestment), 2)}
                             %)
                           </span>
                         </span>
@@ -5087,7 +5031,7 @@ const Investments = () => {
                               {t('investments.detail.totalContributed')}
                             </span>
                             <span className="font-medium text-gray-900 dark:text-gray-100">
-                              {new Intl.NumberFormat('es-ES', {
+                              {numberFormat({
                                 style: 'currency',
                                 currency: detailInvestment.currency,
                               }).format(detailInvestment.closeSummary.totalContributed || 0)}
@@ -5098,7 +5042,7 @@ const Investments = () => {
                               {t('investments.detail.totalWithdrawn')}
                             </span>
                             <span className="font-medium text-gray-900 dark:text-gray-100">
-                              {new Intl.NumberFormat('es-ES', {
+                              {numberFormat({
                                 style: 'currency',
                                 currency: detailInvestment.currency,
                               }).format(detailInvestment.closeSummary.totalWithdrawn || 0)}
@@ -5110,7 +5054,7 @@ const Investments = () => {
                   </div>
 
                   {/* Fechas */}
-                  <div className="bg-gray-50 dark:bg-[#2c2c2e]/50 rounded p-4">
+                  <div className="bg-gray-50 dark:bg-gray-800/60 rounded p-4">
                     <h3 className="font-semibold text-gray-900 dark:text-gray-100 mb-3">
                       {t('investments.detail.dates')}
                     </h3>
@@ -5225,7 +5169,7 @@ const Investments = () => {
                   {(detailInvestment.symbol || detailInvestment.isin) &&
                     !detailInvestment.isAutomatedPortfolio &&
                     detailInvestment.status !== 'closed' && (
-                      <div className="bg-gray-50 dark:bg-[#2c2c2e]/50 rounded p-4">
+                      <div className="bg-gray-50 dark:bg-gray-800/60 rounded p-4">
                         <h3 className="font-semibold text-gray-900 dark:text-gray-100 mb-3">
                           {t('investments.detail.configuration')}
                         </h3>
@@ -5306,7 +5250,7 @@ const Investments = () => {
 
                   {/* DCA (Dollar Cost Averaging) */}
                   {detailInvestment.status !== 'closed' && (
-                    <div className="bg-gray-50 dark:bg-[#2c2c2e]/50 rounded p-4">
+                    <div className="bg-gray-50 dark:bg-gray-800/60 rounded p-4">
                       <div className="flex items-center justify-between mb-3">
                         <h3 className="font-semibold text-gray-900 dark:text-gray-100">
                           {t('investments.dca.title')}
@@ -5352,7 +5296,7 @@ const Investments = () => {
                               {t('investments.dca.amountPerPeriod')}:
                             </span>
                             <span className="font-medium text-gray-900 dark:text-gray-100">
-                              {new Intl.NumberFormat('es-ES', {
+                              {numberFormat({
                                 style: 'currency',
                                 currency: detailInvestment.currency || 'EUR',
                               }).format(detailInvestment.dcaAmount || 0)}
@@ -5382,7 +5326,7 @@ const Investments = () => {
                                       Total aportado:
                                     </span>
                                     <span className="font-medium text-gray-900 dark:text-gray-100">
-                                      {new Intl.NumberFormat('es-ES', {
+                                      {numberFormat({
                                         style: 'currency',
                                         currency: detailInvestment.currency || 'EUR',
                                       }).format(dcaPurchases)}
@@ -5414,7 +5358,7 @@ const Investments = () => {
                                       {t('investments.detail.totalContributed')}
                                     </span>
                                     <span className="font-medium text-gray-900 dark:text-gray-100">
-                                      {new Intl.NumberFormat('es-ES', {
+                                      {numberFormat({
                                         style: 'currency',
                                         currency: detailInvestment.currency || 'EUR',
                                       }).format(dcaPurchases)}
@@ -5431,7 +5375,7 @@ const Investments = () => {
 
                   {/* Notas */}
                   {detailInvestment.notes && (
-                    <div className="bg-gray-50 dark:bg-[#2c2c2e]/50 rounded p-4">
+                    <div className="bg-gray-50 dark:bg-gray-800/60 rounded p-4">
                       <h3 className="font-semibold text-gray-900 dark:text-gray-100 mb-2">
                         {t('investments.detail.notes')}
                       </h3>
@@ -5445,9 +5389,9 @@ const Investments = () => {
                 {/* Columna derecha */}
                 <div className="flex flex-col gap-4 overflow-y-auto pl-2 h-full">
                   {/* Gráfica de evolución del valor */}
-                  <div className="bg-gray-50 dark:bg-[#2c2c2e]/50 rounded p-4">
+                  <div className="bg-gray-50 dark:bg-gray-800/60 rounded p-4">
                     <h3 className="font-semibold text-gray-900 dark:text-gray-100 mb-3">
-                      Evolución del Valor
+                      Evolución del valor
                     </h3>
                     {detailInvestmentHistory.length > 0 ? (
                       <div style={{ height: '290px' }}>
@@ -5463,12 +5407,6 @@ const Investments = () => {
                             }))}
                             margin={{ top: 10, right: 10, left: 0, bottom: 0 }}
                           >
-                            <defs>
-                              <linearGradient id="detailValueGradient" x1="0" y1="0" x2="0" y2="1">
-                                <stop offset="0%" stopColor="#0ea5e9" stopOpacity={0.4} />
-                                <stop offset="100%" stopColor="#0ea5e9" stopOpacity={0.02} />
-                              </linearGradient>
-                            </defs>
                             <CartesianGrid
                               strokeDasharray="3 3"
                               stroke={isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)'}
@@ -5496,7 +5434,7 @@ const Investments = () => {
                               axisLine={false}
                               tickLine={false}
                               tickFormatter={(value) =>
-                                new Intl.NumberFormat('es-ES', {
+                                numberFormat({
                                   style: 'currency',
                                   currency: detailInvestment.currency,
                                   notation: 'compact',
@@ -5513,7 +5451,7 @@ const Investments = () => {
                                   label={label}
                                   labelLabel={t('investments.detail.date')}
                                   valueFormatter={(v) =>
-                                    new Intl.NumberFormat('es-ES', {
+                                    numberFormat({
                                       style: 'currency',
                                       currency: detailInvestment.currency,
                                     }).format(v)
@@ -5525,10 +5463,11 @@ const Investments = () => {
                             <Area
                               type="monotone"
                               dataKey="value"
-                              name="Valor Total"
-                              stroke="#0ea5e9"
+                              name="Valor total"
+                              stroke="var(--user-color-500)"
                               strokeWidth={2}
-                              fill="url(#detailValueGradient)"
+                              fill="var(--user-color-500)"
+                              fillOpacity={0.1}
                               dot={false}
                               activeDot={{
                                 r: 4,
@@ -5553,9 +5492,9 @@ const Investments = () => {
                   </div>
 
                   {/* Gráfica de variación diaria */}
-                  <div className="bg-gray-50 dark:bg-[#2c2c2e]/50 rounded p-4">
+                  <div className="bg-gray-50 dark:bg-gray-800/60 rounded p-4">
                     <h3 className="font-semibold text-gray-900 dark:text-gray-100 mb-3">
-                      Variación Diaria
+                      Variación diaria
                     </h3>
                     {detailDailyVariations.length > 0 ? (
                       <div style={{ height: '290px' }}>
@@ -5610,7 +5549,7 @@ const Investments = () => {
                               axisLine={false}
                               tickLine={false}
                               tickFormatter={(value) =>
-                                new Intl.NumberFormat('es-ES', {
+                                numberFormat({
                                   style: 'currency',
                                   currency: detailInvestment.currency,
                                   notation: 'compact',
@@ -5630,7 +5569,7 @@ const Investments = () => {
                                     : 0;
                                 const dailyChangePercent = data?.dailyChangePercent;
 
-                                const formattedChange = new Intl.NumberFormat('es-ES', {
+                                const formattedChange = numberFormat({
                                   style: 'currency',
                                   currency: detailInvestment.currency,
                                 }).format(Math.abs(dailyChange));
@@ -5642,13 +5581,13 @@ const Investments = () => {
                                   <div
                                     className={`${bg} border rounded-xl shadow-xl px-4 py-3 min-w-[160px]`}
                                   >
-                                    <p className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-2 uppercase tracking-wide">
+                                    <p className="text-[13px] font-medium text-gray-500 dark:text-gray-400 mb-2">
                                       {t('investments.detail.date')}: {label}
                                     </p>
                                     <div className="space-y-1">
                                       <div className="flex justify-between items-center gap-4">
                                         <span className="text-sm text-gray-600 dark:text-gray-300">
-                                          Cambio Diario:
+                                          Cambio diario:
                                         </span>
                                         <span
                                           className={`text-sm font-semibold ${
@@ -5681,7 +5620,7 @@ const Investments = () => {
                                             }`}
                                           >
                                             {dailyChangePercent > 0 ? '+' : ''}
-                                            {dailyChangePercent.toFixed(2)}%
+                                            {formatDecimal(dailyChangePercent, 2)}%
                                           </span>
                                         </div>
                                       ) : (
@@ -5735,7 +5674,7 @@ const Investments = () => {
                   className="flex-1 btn-secondary flex items-center justify-center"
                 >
                   <History className="h-4 w-4 mr-2" />
-                  Ver Historial
+                  Ver historial
                 </button>
                 {detailInvestment.status !== 'closed' && (
                   <button
@@ -5828,7 +5767,7 @@ const Investments = () => {
               </label>
 
               {dcaFormData.dcaEnabled && (
-                <div className="bg-gray-50 dark:bg-[#2c2c2e]/50 rounded-lg p-4 space-y-4">
+                <div className="bg-gray-50 dark:bg-gray-800/60 rounded-lg p-4 space-y-4">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label
