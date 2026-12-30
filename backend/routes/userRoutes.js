@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs';
 import User from '../models/User.js';
 import { authenticateToken } from '../middleware/authMiddleware.js';
 import { requireAdmin } from '../middleware/adminMiddleware.js';
+import { MODULES } from '../middleware/moduleMiddleware.js';
 
 const router = express.Router();
 
@@ -50,11 +51,52 @@ router.get('/me', async (req, res) => {
 // GET lista de usuarios (solo admin) para panel de gestión de accesos
 router.get('/', requireAdmin, async (req, res) => {
   try {
-    const users = await User.find({}).select('id name role permissions lastLogin').sort({ id: 1 });
+    const users = await User.find({})
+      .select('id name role modules permissions lastLogin')
+      .sort({ id: 1 });
     res.json(users);
   } catch (error) {
     console.error('Error al listar usuarios:', error);
     res.status(500).json({ message: 'Error al obtener la lista de usuarios' });
+  }
+});
+
+// POST crear usuario (solo admin)
+router.post('/', requireAdmin, async (req, res) => {
+  try {
+    const { id, name, password, modules } = req.body || {};
+    if (typeof id !== 'string' || !/^[a-z0-9_-]{2,32}$/.test(id)) {
+      return res.status(400).json({ message: 'Usuario: 2-32 caracteres a-z, 0-9, - o _' });
+    }
+    if (typeof name !== 'string' || !name.trim()) {
+      return res.status(400).json({ message: 'El nombre es obligatorio' });
+    }
+    if (typeof password !== 'string' || password.length < 8) {
+      return res.status(400).json({ message: 'La contraseña debe tener al menos 8 caracteres' });
+    }
+    if (!Array.isArray(modules) || !modules.length || !modules.every((m) => MODULES.includes(m))) {
+      return res.status(400).json({ message: 'Elige al menos un módulo válido' });
+    }
+    if (await User.exists({ id })) {
+      return res.status(409).json({ message: 'Ese usuario ya existe' });
+    }
+
+    const user = await User.create({
+      id,
+      name,
+      password: await bcrypt.hash(password, 10),
+      modules,
+    });
+    res.status(201).json({
+      id: user.id,
+      name: user.name,
+      role: user.role,
+      modules: user.modules,
+      permissions: user.permissions,
+    });
+  } catch (error) {
+    console.error('Error al crear usuario:', error);
+    res.status(500).json({ message: 'Error al crear el usuario' });
   }
 });
 
@@ -101,6 +143,10 @@ router.patch('/:userId/permissions', requireAdmin, async (req, res) => {
           : (user.permissions?.canChangePassword ?? true),
     };
 
+    if (Array.isArray(permissions.modules)) {
+      user.modules = permissions.modules.filter((m) => MODULES.includes(m));
+    }
+
     // Permitir que se marque explícitamente como admin si se quiere
     if (typeof permissions.role === 'string') {
       if (['admin', 'user'].includes(permissions.role)) {
@@ -114,6 +160,7 @@ router.patch('/:userId/permissions', requireAdmin, async (req, res) => {
       id: user.id,
       name: user.name,
       role: user.role,
+      modules: user.modules,
       permissions: user.permissions,
     };
 

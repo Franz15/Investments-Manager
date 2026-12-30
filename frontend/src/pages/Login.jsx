@@ -4,7 +4,7 @@ import { useUser } from '../contexts/UserContext';
 import { Lock, User, ArrowRight, AlertCircle } from 'lucide-react';
 import api from '../services/api';
 import { useTranslation } from '../contexts/TranslationContext';
-import TradeClimbLogo from '../components/Logo';
+import Logo from '../components/Logo';
 import packageJson from '../../package.json';
 
 /* ── Decorative background pattern ──────────────────────────── */
@@ -92,7 +92,7 @@ const Login = () => {
 
         {/* Logo */}
         <div className="relative z-10">
-          <TradeClimbLogo size={36} className="text-[#C9961A]" />
+          <Logo size={36} className="text-[#C9961A]" />
         </div>
 
         {/* Central brand copy */}
@@ -102,7 +102,7 @@ const Login = () => {
               className="text-[10px] font-semibold tracking-[0.18em] uppercase mb-4"
               style={{ color: 'rgba(201,150,26,0.7)' }}
             >
-              TradeClimb · Portfolio Manager
+              {t('sidebar.appName')} · Portfolio Manager
             </p>
             <h1
               className="font-bold leading-tight mb-3"
@@ -152,7 +152,7 @@ const Login = () => {
 
         {/* Footer of left panel */}
         <p className="relative z-10 text-[11px]" style={{ color: 'rgba(255,255,255,0.2)' }}>
-          {new Date().getFullYear()} TradeClimb — v{packageJson.version} - preview
+          {new Date().getFullYear()} {t('sidebar.appName')} — v{packageJson.version} - preview
         </p>
       </div>
 
@@ -163,12 +163,12 @@ const Login = () => {
         <div className="relative z-10 w-full max-w-sm">
           {/* Mobile logo */}
           <div className="flex flex-col items-center mb-10 lg:hidden">
-            <TradeClimbLogo size={40} className="text-[#C9961A] mb-4" />
+            <Logo size={40} className="text-[#C9961A] mb-4" />
             <span
               className="font-bold tracking-[0.16em] uppercase"
               style={{ fontSize: '0.8125rem', color: 'rgba(255,255,255,0.7)' }}
             >
-              Investments Manager
+              {t('sidebar.appName')}
             </span>
           </div>
 

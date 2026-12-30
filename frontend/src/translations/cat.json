@@ -38,7 +38,7 @@
   },
   "sidebar": {
     "openMenu": "Obrir menú",
-    "appName": "TC Manager",
+    "appName": "Lar",
     "dashboard": "Tauler",
     "investments": "Inversions",
     "accounts": "Comptes",
@@ -54,7 +54,8 @@
     "logout": "Tancar sessió",
     "developmentVersion": "Desenvolupament en curs",
     "adminAccess": "Gestió d'accessos",
-    "investmentsSection": "Inversions",
+    "homeSection": "Casa",
+    "conga": "Conga",
     "financesSection": "Finances"
   },
   "finances": {
@@ -1157,6 +1158,14 @@
     "forbiddenDescription": "No tens permisos suficients per gestionar accessos.",
     "title": "Gestió d'accessos",
     "subtitle": "Activa o desactiva l'accés a les diferents parts de l'aplicació per a cada usuari.",
+    "moduleFinances": "Mòdul Finances",
+    "moduleConga": "Mòdul Conga",
+    "newUser": "Nou usuari",
+    "newUserId": "Usuari",
+    "newUserName": "Nom",
+    "newUserPassword": "Contrasenya (mín. 8)",
+    "newUserSubmit": "Crear usuari",
+    "newUserError": "No s'ha pogut crear l'usuari.",
     "usersHeader": "Usuaris",
     "loading": "Carregant usuaris...",
     "roleLabel": "Rol",
