@@ -22,15 +22,36 @@ const mix = (from, to, amount) => {
     .map((i) => Math.round(channel(from, i) * (1 - amount) + channel(to, i) * amount))
     .join(',')})`;
 };
+const LAR_GOLD = '#c9961a';
+const hueOf = (hex) => {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const max = Math.max(r, g, b);
+  const range = max - Math.min(r, g, b);
+  if (range < 30) return null; // casi gris: no se confunde con un color
+  const sector =
+    max === r ? (g - b) / range : max === g ? 2 + (b - r) / range : 4 + (r - g) / range;
+  return (sector * 60 + 360) % 360;
+};
+
+/** Color de lo aspirado: el del perfil o, si se parece al azul de lo fregado, dorado. */
+export const vacuumColor = (accent, mop) => {
+  const [a, m] = [hueOf(accent), hueOf(mop)];
+  if (a === null || m === null) return accent;
+  const distance = Math.min(Math.abs(a - m), 360 - Math.abs(a - m));
+  return distance < 50 ? LAR_GOLD : accent;
+};
+
 const readColors = () => {
   const surface = cssVar('--tc-surface', '#ffffff');
   const text = cssVar('--tc-text-1', '#16181b');
   const accent = cssVar('--user-color-600', '#b58717');
+  const mop = cssVar('--tc-info', '#3b82f6');
   return {
     surface,
     text,
     accent,
-    mop: cssVar('--tc-info', '#3b82f6'),
+    mop,
+    vacuum: vacuumColor(accent, mop),
     wall: mix(surface, text, 0.5),
     // Tres tonos para distinguir habitaciones contiguas sin puerta
     rooms: [0.08, 0.14, 0.2].map((amount) => mix(surface, text, amount)),
@@ -340,7 +361,7 @@ export class MapCanvas {
     if (!this.shapes) return;
 
     const px = 1 / scale; // un píxel de pantalla en celdas
-    const done = this.mopping ? colors.mop : colors.accent;
+    const done = this.mopping ? colors.mop : colors.vacuum;
     const line = (points, close) => {
       ctx.beginPath();
       points.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));

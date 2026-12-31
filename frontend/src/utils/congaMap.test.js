@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { traceRegion } from './congaMap.js';
+import { traceRegion, vacuumColor } from './congaMap.js';
 
 const trace = (rows) => {
   const width = rows[0].length;
@@ -58,4 +58,15 @@ test('una mota pegada por la esquina no deforma la habitación', () => {
 test('una puerta de una celda de fondo se conserva', () => {
   const rows = Array.from({ length: 60 }, (_, y) => (y >= 20 && y < 30 ? '######' : '#####.'));
   assert.equal(area(trace(rows)), 310);
+});
+
+test('lo aspirado no se confunde con el azul de lo fregado', () => {
+  const mop = '#3b82f6';
+  // Colores que ofrece el perfil
+  for (const blue of ['#3b82f6', '#06b6d4', '#6366f1', '#8b5cf6']) {
+    assert.equal(vacuumColor(blue, mop), '#c9961a', blue);
+  }
+  for (const other of ['#c9961a', '#ec4899', '#10b981', '#ef4444', '#84cc16', '#6b7280']) {
+    assert.equal(vacuumColor(other, mop), other);
+  }
 });
