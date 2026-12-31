@@ -336,7 +336,7 @@ const QuickTransactionForm = ({
                   ))}
                 </datalist>
                 <p className="text-xs text-amber-600 dark:text-amber-400 mt-1">
-                  Sin categorías. Créalas en Finanzas → Categorías.
+                  Sin categorías. Créalas en Movimientos → Categorías.
                 </p>
               </>
             )}

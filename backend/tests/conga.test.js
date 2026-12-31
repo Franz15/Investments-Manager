@@ -154,6 +154,36 @@ describe('puente WebSocket', () => {
     await until(() => !getState().relay_online);
   });
 
+  it('apunta por dónde va la segunda pasada y la olvida al empezar otra limpieza', async () => {
+    const ws = await connectAgent();
+    const event = (name, data) => ws.send(JSON.stringify({ type: 'event', event: name, data }));
+    const cleaning = (repeat) =>
+      event('state', { state: { state: 'cleaning', repeat_clean: repeat } });
+    const pose = (...point) => event('pose', { robot: {}, trail: [point] });
+    const second = async () => (await (await call('robot', '/api/conga/map')).json()).second;
+
+    cleaning(0);
+    pose(1, 1);
+    cleaning(1);
+    pose(2, 2);
+    pose(2, 2.01); // casi parado: no suma
+    event('state', { state: { state: 'paused', repeat_clean: 1 } });
+    cleaning(1);
+    pose(3, 3);
+    await vi.waitFor(async () =>
+      expect(await second()).toEqual([
+        [2, 2],
+        [3, 3],
+      ])
+    );
+
+    event('state', { state: { state: 'docked', repeat_clean: 0 } });
+    cleaning(0);
+    await vi.waitFor(async () => expect(await second()).toEqual([]));
+    ws.close();
+    await until(() => !getState().relay_online);
+  });
+
   it('reenvía acciones y devuelve el action_result', async () => {
     const ws = await connectAgent();
     ws.on('message', (raw) => {

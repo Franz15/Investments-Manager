@@ -39,13 +39,13 @@
   "sidebar": {
     "openMenu": "Abrir menú",
     "appName": "Lar",
-    "dashboard": "Dashboard",
+    "dashboard": "Resumen",
     "investments": "Inversiones",
     "accounts": "Cuentas",
-    "transactions": "Transacciones",
+    "transactions": "Movimientos",
     "debts": "Deudas",
-    "portfolioBuilder": "Portfolio Builder",
-    "finances": "Finanzas",
+    "portfolioBuilder": "Carteras",
+    "finances": "Movimientos",
     "budgets": "Presupuestos",
     "forecasts": "Previsiones",
     "reports": "Informes",
@@ -53,17 +53,17 @@
     "profile": "Perfil",
     "logout": "Cerrar sesión",
     "developmentVersion": "Desarrollo en curso",
-    "adminAccess": "Gestión de accesos",
+    "adminAccess": "Accesos",
     "homeSection": "Casa",
     "cleaning": "Limpieza",
     "moneySection": "Dinero"
   },
   "finances": {
-    "title": "Finanzas",
+    "title": "Movimientos",
     "savingsRate": "Tasa de ahorro",
     "topExpenses": "Gastos por categoría",
     "noExpenses": "Sin gastos este mes",
-    "noTransactions": "Sin transacciones este mes",
+    "noTransactions": "Sin movimientos este mes",
     "viewAll": "Ver todo",
     "viewBudgets": "Ver presupuestos",
     "uncategorized": "Sin categoría",
@@ -72,9 +72,9 @@
     "monthlyIncome": "Ingresos mensuales est.",
     "monthlyExpenses": "Gastos mensuales est.",
     "tabs": {
-      "overview": "Resumen",
+      "overview": "Balance",
       "budget": "Presupuesto",
-      "transactions": "Transacciones",
+      "transactions": "Todos",
       "reports": "Informes",
       "forecasts": "Previsiones"
     },
@@ -126,7 +126,7 @@
     "actual": "Real"
   },
   "dashboard": {
-    "title": "Dashboard",
+    "title": "Resumen",
     "totalBalance": "Balance total",
     "cash": "Efectivo",
     "investedCapital": "Capital invertido",
@@ -393,7 +393,7 @@
       "financialInfo": "Información financiera",
       "dates": "Fechas",
       "configuration": "Configuración",
-      "transactionHistory": "Historial de transacciones",
+      "transactionHistory": "Historial de operaciones",
       "priceEvolution": "Evolución del precio",
       "dailyVariations": "Variaciones diarias",
       "value": "Valor",
@@ -409,7 +409,7 @@
       "enabled": "Activada",
       "disabled": "Desactivada",
       "viewInInvestments": "Ver en inversiones",
-      "addTransaction": "Añadir transacción",
+      "addTransaction": "Añadir operación",
       "operation": "Operación",
       "operations": {
         "buy": "Compra",
@@ -610,10 +610,10 @@
     }
   },
   "transactions": {
-    "title": "Transacciones",
-    "newTransaction": "Nueva transacción",
-    "editTransaction": "Editar transacción",
-    "transactionDetails": "Detalle de transacción",
+    "title": "Movimientos",
+    "newTransaction": "Nuevo movimiento",
+    "editTransaction": "Editar movimiento",
+    "transactionDetails": "Detalle del movimiento",
     "split": "Dividir",
     "splitTitle": "Dividir movimiento",
     "addPart": "Añadir parte",
@@ -627,8 +627,8 @@
     "receiptAddLine": "Añadir línea",
     "receiptDelete": "Borrar ticket",
     "splitTagsPlaceholder": "tags, separadas por comas",
-    "noTransactions": "No hay transacciones registradas",
-    "noFilteredTransactions": "No hay transacciones que coincidan con los filtros",
+    "noTransactions": "No hay movimientos registrados",
+    "noFilteredTransactions": "No hay movimientos que coincidan con los filtros",
     "type": "Tipo",
     "types": {
       "income": "Ingreso",
@@ -645,7 +645,7 @@
     "selectSubAccount": "Seleccionar subcuenta",
     "selectToSubAccount": "Seleccionar subcuenta destino",
     "selectCategory": "Seleccionar categoría",
-    "deleteConfirm": "¿Estás seguro de eliminar esta transacción?",
+    "deleteConfirm": "¿Estás seguro de eliminar este movimiento?",
     "create": "Crear",
     "update": "Actualizar",
     "filters": "Filtros",
@@ -666,8 +666,8 @@
     "totalExpense": "Total gastos",
     "totalExpenses": "Total gastos",
     "net": "Neto",
-    "count": "Total transacciones",
-    "transactionCount": "Transacciones",
+    "count": "Total movimientos",
+    "transactionCount": "Movimientos",
     "selectType": "Tipo de selección",
     "selectAccount": "Seleccionar cuenta",
     "toAccount": "Cuenta destino",
@@ -686,7 +686,7 @@
     "allContexts": "Todos",
     "personal": "Personal",
     "business": "Negocio",
-    "details": "Detalle de transacción",
+    "details": "Detalle del movimiento",
     "tags": "Etiquetas"
   },
   "businesses": {
@@ -702,8 +702,8 @@
     "inactive": "Inactivo",
     "personal": "Personal",
     "personalDescription": "Finanzas personales del día a día",
-    "personalDashboard": "Dashboard de finanzas personales",
-    "businessDashboard": "Dashboard del negocio",
+    "personalDashboard": "Resumen de finanzas personales",
+    "businessDashboard": "Resumen del negocio",
     "backToBusinesses": "Volver a negocios",
     "deleteConfirm": "¿Estás seguro de eliminar este negocio?",
     "create": "Crear"
@@ -712,15 +712,15 @@
     "totalIncome": "Total ingresos",
     "totalExpenses": "Total gastos",
     "balance": "Balance",
-    "transactions": "Transacciones",
+    "transactions": "Movimientos",
     "activeBudgets": "Presupuestos activos",
-    "recentTransactions": "Transacciones recientes",
+    "recentTransactions": "Movimientos recientes",
     "spent": "gastado",
     "monthly": "Mensual"
   },
   "quickTransaction": {
-    "title": "Añadir transacción rápida",
-    "addTransaction": "Añadir transacción",
+    "title": "Añadir movimiento rápido",
+    "addTransaction": "Añadir movimiento",
     "type": "Tipo",
     "descriptionPlaceholder": "Ej: Compra supermercado, pago nómina...",
     "associateDebt": "Asociar a deuda (opcional)",
@@ -868,7 +868,7 @@
     "title": "Iniciar sesión",
     "subtitle": "Introduce tu usuario y contraseña",
     "username": "Usuario",
-    "usernamePlaceholder": "ej. sergio, ana, javier",
+    "usernamePlaceholder": "Tu usuario",
     "password": "Contraseña",
     "passwordPlaceholder": "Tu contraseña",
     "login": "Entrar",
@@ -952,19 +952,19 @@
     "business": "Negocio"
   },
   "recurring": {
-    "title": "Transacciones recurrentes",
+    "title": "Movimientos recurrentes",
     "subtitle": "Ingresos y gastos que se generan automáticamente",
-    "new": "Nueva recurrente",
+    "new": "Nuevo recurrente",
     "edit": "Editar recurrente",
-    "noRecurring": "No tienes transacciones recurrentes",
+    "noRecurring": "No tienes movimientos recurrentes",
     "name": "Nombre",
     "nextDate": "Próxima generación",
     "lastGenerated": "Última generación",
     "never": "Nunca",
-    "active": "Activa",
-    "inactive": "Inactiva",
+    "active": "Activo",
+    "inactive": "Inactivo",
     "triggerNow": "Generar ahora",
-    "triggered": "Transacción generada correctamente",
+    "triggered": "Movimiento generado correctamente",
     "endDate": "Fecha de fin (opcional)",
     "startDate": "Fecha de inicio",
     "frequencies": {
@@ -989,7 +989,7 @@
     "investmentUpdateError": "Error al actualizar la inversión"
   },
   "portfolioBuilder": {
-    "title": "Portfolio Builder",
+    "title": "Carteras",
     "uploadFile": "Cargar archivo Excel",
     "selectFile": "Seleccionar archivo Excel (.xlsx, .xls)",
     "loading": "Cargando archivo...",
@@ -1079,10 +1079,10 @@
       "noFunds": "No hay fondos en esta categoría. Añade uno más abajo.",
       "noHoldings": "Hacen falta tus inversiones para calcular el reparto."
     },
-    "accessDeniedTitle": "Acceso a Portfolio Builder restringido",
-    "accessDeniedDescription": "Esta cuenta no tiene acceso al Portfolio Builder. Contacta con Javier para que te otorgue permisos si lo considera necesario.",
+    "accessDeniedTitle": "Acceso a Carteras restringido",
+    "accessDeniedDescription": "Esta cuenta no tiene acceso a Carteras. Contacta con Javier para que te otorgue permisos si lo considera necesario.",
     "errors": {
-      "loadConfig": "Error al cargar la configuración del Portfolio Builder"
+      "loadConfig": "Error al cargar la configuración de Carteras"
     },
     "sections": {
       "ratios": {
@@ -1160,10 +1160,9 @@
   "adminAccess": {
     "forbiddenTitle": "Solo Javier o un administrador puede acceder a este panel",
     "forbiddenDescription": "No tienes permisos suficientes para gestionar accesos.",
-    "title": "Gestión de accesos",
-    "subtitle": "Activa o desactiva el acceso a las distintas partes de la aplicación para cada usuario.",
-    "moduleFinances": "Módulo Dinero",
-    "moduleConga": "Módulo Casa",
+    "title": "Accesos",
+    "moduleFinances": "Dinero",
+    "moduleConga": "Casa",
     "newUser": "Nuevo usuario",
     "newUserId": "Usuario",
     "newUserName": "Nombre",
@@ -1176,8 +1175,8 @@
     "roleAdmin": "admin",
     "roleUser": "usuario",
     "testAccount": "Cuenta de test",
-    "portfolioBuilderLabel": "Portfolio Builder",
-    "financesLabel": "Finanzas",
+    "portfolioBuilderLabel": "Carteras",
+    "financesLabel": "Movimientos",
     "businessesLabel": "Negocios",
     "canChangePasswordLabel": "Cambio contraseña",
     "mainAdminLabel": "Administrador principal (permisos fijos)",
@@ -1195,54 +1194,40 @@
     "lastLoginAgo": "hace {time}"
   },
   "conga": {
-    "newMap": {
-      "title": "Mapa nuevo sin guardar",
-      "discard": "Descartar",
-      "discardConfirm": "¿Descartar el mapa? No se puede deshacer."
-    },
-    "kinds": {
-      "vacuum": "Aspirado",
-      "mop": "Fregado",
-      "both": "Aspirado y fregado"
-    },
     "title": "Limpieza",
-    "tabs": {
-      "map": "Mapa",
-      "orders": "Horarios",
-      "consumables": "Recambios",
-      "history": "Historial"
-    },
-    "status": "Estado",
-    "battery": "Batería",
-    "charging": "cargando",
-    "current": "Esta limpieza",
-    "last": "Última limpieza",
-    "none": "Ninguna",
     "states": {
       "docked": "En la base",
-      "cleaning": "Limpiando",
       "mapping": "Mapeando",
       "paused": "En pausa",
       "returning": "Volviendo a la base",
       "idle": "En espera",
       "error": "Error",
-      "unknown": "Conectando...",
-      "cleaningRoom": "Limpiando {room}"
+      "unknown": "Conectando..."
+    },
+    "cleaning": {
+      "vacuum": "Aspirando",
+      "mop": "Fregando",
+      "both": "Aspirando y fregando"
     },
     "offline": {
       "server": "Sin conexión",
       "relay": "Raspberry desconectada",
       "robot": "Robot desconectado"
     },
+    "charging": "cargando",
+    "discardMap": "¿Descartar el mapa? No se puede deshacer.",
+    "newMap": "Mapa nuevo sin guardar",
+    "discard": "Descartar",
     "map": {
-      "label": "Mapa de la casa",
-      "fit": "Centrar el mapa",
+      "label": "Plano de la casa",
+      "fit": "Centrar",
       "zone": "Zona",
-      "zoneCancel": "Quitar",
+      "zoneCancel": "Quitar zona",
       "zoneHint": "Arrastra para marcar",
-      "waiting": "Cargando mapa...",
-      "empty": "Sin mapa",
-      "noActive": "Sin mapa activo"
+      "waiting": "Cargando plano...",
+      "empty": "Sin plano",
+      "zoomIn": "Ampliar",
+      "zoomOut": "Reducir"
     },
     "rooms": "Habitaciones",
     "actions": {
@@ -1250,10 +1235,11 @@
       "resume": "Reanudar",
       "zone": "Limpiar zona",
       "all": "Limpiar todo",
-      "one": "Limpiar 1 habitación",
+      "one": "Limpiar {name}",
       "many": "Limpiar {count} habitaciones",
       "home": "A la base",
-      "locate": "Localizar"
+      "locate": "Localizar",
+      "stop": "Detener"
     },
     "fan": "Succión",
     "water": "Agua",
@@ -1272,6 +1258,7 @@
     },
     "days": ["L", "M", "X", "J", "V", "S", "D"],
     "orders": {
+      "title": "Horarios",
       "new": "Nuevo horario",
       "edit": "Editar horario",
       "empty": "Sin horarios",
@@ -1279,7 +1266,7 @@
       "time": "Hora",
       "days": "Días",
       "defaultName": "Limpieza",
-      "wholeHouse": "Toda la casa",
+      "wholeHouse": "toda la casa",
       "daily": "Todos los días",
       "weekdays": "De lunes a viernes",
       "once": "Una vez",
@@ -1287,25 +1274,28 @@
       "deleteConfirm": "¿Eliminar este horario?"
     },
     "consumables": {
+      "title": "Recambios",
       "main_brush": "Cepillo central",
       "side_brush": "Cepillo lateral",
       "filter": "Filtro HEPA",
       "dishcloth": "Mopa",
-      "left": "Quedan {left} h",
       "reset": "Poner a cero",
       "resetConfirm": "¿Poner a cero {name}?",
       "empty": "Sin datos"
     },
     "history": {
-      "empty": "Sin limpiezas"
+      "title": "Historial",
+      "empty": "Sin limpiezas",
+      "all": "Ver todo"
     },
     "notices": {
       "sent": "Enviado",
       "saved": "Guardado",
       "deleted": "Eliminado",
-      "error": "No se ha podido hacer",
       "offline": "Sin conexión",
-      "timeout": "Sin respuesta"
-    }
+      "timeout": "Sin respuesta",
+      "error": "No se ha podido hacer"
+    },
+    "secondPass": "2.ª pasada"
   }
 }

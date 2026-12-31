@@ -231,7 +231,7 @@ const Accounts = () => {
       setSelectedTransaction(null);
     } catch (error) {
       console.error('Error updating transaction:', error);
-      alert(error.response?.data?.message || 'Error al actualizar la transacción');
+      alert(error.response?.data?.message || 'Error al actualizar el movimiento');
     }
   };
 
@@ -2706,8 +2706,8 @@ const Accounts = () => {
               <div className="flex justify-between items-center mb-4">
                 <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100">
                   {editingTransaction
-                    ? t('transactions.editTransaction') || 'Editar transacción'
-                    : t('transactions.details') || 'Detalle de transacción'}
+                    ? t('transactions.editTransaction') || 'Editar movimiento'
+                    : t('transactions.details') || 'Detalle del movimiento'}
                 </h2>
                 {!editingTransaction && (
                   <button
@@ -3038,8 +3038,8 @@ const Accounts = () => {
               {/* Warning */}
               <div className="bg-red-50 dark:bg-red-900/15 border border-red-200 dark:border-red-800 rounded-lg px-4 py-3 mb-5">
                 <p className="text-sm text-red-700 dark:text-red-400">
-                  Esta acción es irreversible. Se eliminarán también todas las subcuentas y
-                  transacciones asociadas.
+                  Esta acción es irreversible. Se eliminarán también todas las subcuentas y los
+                  movimientos asociados.
                 </p>
               </div>
 
@@ -3088,8 +3088,8 @@ const Accounts = () => {
               {/* Warning */}
               <div className="bg-red-50 dark:bg-red-900/15 border border-red-200 dark:border-red-800 rounded-lg px-4 py-3 mb-5">
                 <p className="text-sm text-red-700 dark:text-red-400">
-                  Esta acción es irreversible. Las transacciones asociadas a esta subcuenta también
-                  serán eliminadas.
+                  Esta acción es irreversible. Los movimientos asociados a esta subcuenta también se
+                  eliminarán.
                 </p>
               </div>
 

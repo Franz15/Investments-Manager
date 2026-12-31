@@ -24,7 +24,7 @@ async function requirePortfolioBuilderAccess(req, res, next) {
     // Bloquear explícitamente la cuenta de test
     if (user.id === 'test-dca') {
       return res.status(403).json({
-        message: 'No tienes acceso al Portfolio Builder con esta cuenta de test',
+        message: 'No tienes acceso a Carteras con esta cuenta de test',
       });
     }
 
@@ -39,12 +39,12 @@ async function requirePortfolioBuilderAccess(req, res, next) {
     }
 
     return res.status(403).json({
-      message: 'No tienes permisos para acceder al Portfolio Builder',
+      message: 'No tienes permisos para acceder a Carteras',
     });
   } catch (error) {
     console.error('Error en requirePortfolioBuilderAccess:', error);
     return res.status(500).json({
-      message: 'Error al verificar permisos de Portfolio Builder',
+      message: 'Error al verificar permisos de Carteras',
     });
   }
 }

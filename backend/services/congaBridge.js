@@ -7,16 +7,18 @@ import { EventEmitter } from 'node:events';
 export const AGENT_PATH = '/api/conga/agent';
 const PING_MS = 30_000;
 const EMPTY_MAP = { map: null, pose: null, trail: [], map_empty: false };
+const MAX_SECOND = 2000;
 
 export const bus = new EventEmitter().setMaxListeners(0);
 
 let agent = null;
 let snapshot = null;
 let mapPayload = EMPTY_MAP;
+let second = []; // puntos (en metros) por los que ha dado la segunda pasada
 const pending = new Map(); // id → { resolve, timer }
 
 export const getState = () => ({ ...snapshot, relay_online: agent !== null });
-export const getMap = () => mapPayload;
+export const getMap = () => ({ ...mapPayload, second });
 
 const publish = (event, data) => bus.emit('event', event, data);
 
@@ -48,26 +50,43 @@ export const sendAction = (action, payload = {}, timeoutMs = 10_000) =>
     agent.send(JSON.stringify({ type: 'action', id, action, payload }));
   });
 
+const setSnapshot = (next) => {
+  const before = snapshot?.state?.state;
+  if (next?.state?.state === 'cleaning' && !['cleaning', 'paused'].includes(before)) second = [];
+  snapshot = next;
+};
+
+const trackSecondPass = (trail) => {
+  const { state, repeat_clean: repeat } = snapshot?.state ?? {};
+  const point = trail?.at(-1);
+  if (state !== 'cleaning' || repeat !== 1 || !point) return;
+  const last = second.at(-1);
+  if (last && Math.abs(point[0] - last[0]) + Math.abs(point[1] - last[1]) < 0.08) return;
+  second.push(point);
+  if (second.length > MAX_SECOND) second = second.filter((_, i) => i % 2 === 0);
+};
+
 const handleMessage = (msg) => {
   if (msg?.type === 'hello') {
-    snapshot = msg.state ?? null;
+    setSnapshot(msg.state ?? null);
     mapPayload = msg.map ?? EMPTY_MAP;
     publish('state', getState());
-    publish('map', mapPayload);
+    publish('map', getMap());
   } else if (msg?.type === 'action_result') {
     const ok = msg.ok === true;
     settle(msg.id, ok ? 200 : 422, { ok, result: msg.result, error: msg.error });
   } else if (msg?.type === 'event' && msg.data != null) {
     const { event, data } = msg;
     if (event === 'state') {
-      snapshot = data;
+      setSnapshot(data);
       publish('state', getState());
     } else if (event === 'map') {
       mapPayload = data;
-      publish('map', data);
+      publish('map', getMap());
     } else if (event === 'pose') {
       mapPayload = { ...mapPayload, pose: data.robot, trail: data.trail };
-      publish('pose', data);
+      trackSecondPass(data.trail);
+      publish('pose', { ...data, second });
     } else if (event === 'orders' || event === 'history') {
       if (snapshot) snapshot = { ...snapshot, [event]: data };
       publish(event, data);

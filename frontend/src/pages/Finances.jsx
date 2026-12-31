@@ -2126,14 +2126,14 @@ const CategoriesTab = memo(() => {
             onClick={handleImport}
             disabled={importing}
             className="btn-secondary text-sm flex flex-shrink-0 items-center gap-1.5"
-            title="Crea categorías a partir de las que ya usas en tus transacciones"
+            title="Crea categorías a partir de las que ya usas en tus movimientos"
           >
             {importing ? (
               '...'
             ) : (
               <>
                 <span>↓</span>
-                <span className="hidden sm:inline">Importar de transacciones</span>
+                <span className="hidden sm:inline">Importar de movimientos</span>
               </>
             )}
           </button>
@@ -2321,7 +2321,7 @@ const TransactionsTabWithAdd = ({ month, triggerAdd, onAddDone }) => {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `transacciones_${format(month, 'yyyy-MM')}.csv`;
+    a.download = `movimientos_${format(month, 'yyyy-MM')}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };

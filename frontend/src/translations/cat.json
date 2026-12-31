@@ -39,13 +39,13 @@
   "sidebar": {
     "openMenu": "Obrir menú",
     "appName": "Lar",
-    "dashboard": "Tauler",
+    "dashboard": "Resum",
     "investments": "Inversions",
     "accounts": "Comptes",
-    "transactions": "Transaccions",
+    "transactions": "Moviments",
     "debts": "Deutes",
-    "portfolioBuilder": "Portfolio Builder",
-    "finances": "Finances",
+    "portfolioBuilder": "Carteres",
+    "finances": "Moviments",
     "budgets": "Pressupostos",
     "forecasts": "Previsions",
     "reports": "Informes",
@@ -53,17 +53,17 @@
     "profile": "Perfil",
     "logout": "Tancar sessió",
     "developmentVersion": "Desenvolupament en curs",
-    "adminAccess": "Gestió d'accessos",
+    "adminAccess": "Accessos",
     "homeSection": "Casa",
     "cleaning": "Neteja",
     "moneySection": "Diners"
   },
   "finances": {
-    "title": "Finances",
+    "title": "Moviments",
     "savingsRate": "Taxa d'estalvi",
     "topExpenses": "Despeses per categoria",
     "noExpenses": "Sense despeses aquest mes",
-    "noTransactions": "Sense transaccions aquest mes",
+    "noTransactions": "Sense moviments aquest mes",
     "viewAll": "Veure tot",
     "viewBudgets": "Veure pressupostos",
     "uncategorized": "Sense categoria",
@@ -72,9 +72,9 @@
     "monthlyIncome": "Ingressos mensuals est.",
     "monthlyExpenses": "Despeses mensuals est.",
     "tabs": {
-      "overview": "Resum",
+      "overview": "Balanç",
       "budget": "Pressupost",
-      "transactions": "Transaccions",
+      "transactions": "Tots",
       "reports": "Informes",
       "forecasts": "Previsions"
     },
@@ -126,7 +126,7 @@
     "actual": "Real"
   },
   "dashboard": {
-    "title": "Tauler",
+    "title": "Resum",
     "totalBalance": "Balanç total",
     "cash": "Efectiu",
     "investedCapital": "Capital invertit",
@@ -336,7 +336,7 @@
       "financialInfo": "Informació financera",
       "dates": "Dates",
       "configuration": "Configuració",
-      "transactionHistory": "Historial de transaccions",
+      "transactionHistory": "Historial d'operacions",
       "priceEvolution": "Evolució del preu",
       "dailyVariations": "Variacions diàries",
       "value": "Valor",
@@ -352,7 +352,7 @@
       "enabled": "Activada",
       "disabled": "Desactivada",
       "viewInInvestments": "Veure en inversions",
-      "addTransaction": "Afegir transacció",
+      "addTransaction": "Afegir operació",
       "operation": "Operació",
       "operations": {
         "buy": "Compra",
@@ -607,10 +607,10 @@
     }
   },
   "transactions": {
-    "title": "Transaccions",
-    "newTransaction": "Nova transacció",
-    "editTransaction": "Editar transacció",
-    "transactionDetails": "Detall de transacció",
+    "title": "Moviments",
+    "newTransaction": "Nou moviment",
+    "editTransaction": "Editar moviment",
+    "transactionDetails": "Detall del moviment",
     "split": "Dividir",
     "splitTitle": "Dividir moviment",
     "addPart": "Afegir part",
@@ -624,8 +624,8 @@
     "receiptAddLine": "Afegir línia",
     "receiptDelete": "Esborrar tiquet",
     "splitTagsPlaceholder": "tags, separades per comes",
-    "noTransactions": "No hi ha transaccions registrades",
-    "noFilteredTransactions": "No hi ha transaccions que coincideixin amb els filtres",
+    "noTransactions": "No hi ha moviments registrats",
+    "noFilteredTransactions": "No hi ha moviments que coincideixin amb els filtres",
     "type": "Tipus",
     "types": {
       "income": "Ingrés",
@@ -642,7 +642,7 @@
     "selectSubAccount": "Seleccionar subcompte",
     "selectToSubAccount": "Seleccionar subcompte destí",
     "selectCategory": "Seleccionar categoria",
-    "deleteConfirm": "Estàs segur d'eliminar aquesta transacció?",
+    "deleteConfirm": "Estàs segur d'eliminar aquest moviment?",
     "create": "Crear",
     "update": "Actualitzar",
     "filters": "Filtres",
@@ -663,8 +663,8 @@
     "totalExpense": "Total despeses",
     "totalExpenses": "Total despeses",
     "net": "Net",
-    "count": "Total transaccions",
-    "transactionCount": "Transaccions",
+    "count": "Total moviments",
+    "transactionCount": "Moviments",
     "selectType": "Tipus de selecció",
     "selectAccount": "Seleccionar compte",
     "toAccount": "Compte destí",
@@ -683,7 +683,7 @@
     "allContexts": "Tots",
     "personal": "Personal",
     "business": "Negoci",
-    "details": "Detall de transacció",
+    "details": "Detall del moviment",
     "tags": "Etiquetes"
   },
   "businesses": {
@@ -699,8 +699,8 @@
     "inactive": "Inactiu",
     "personal": "Personal",
     "personalDescription": "Finances personals del dia a dia",
-    "personalDashboard": "Tauler de finances personals",
-    "businessDashboard": "Tauler del negoci",
+    "personalDashboard": "Resum de finances personals",
+    "businessDashboard": "Resum del negoci",
     "backToBusinesses": "Tornar a negocis",
     "deleteConfirm": "Estàs segur d'eliminar aquest negoci?",
     "create": "Crear"
@@ -709,15 +709,15 @@
     "totalIncome": "Total ingressos",
     "totalExpenses": "Total despeses",
     "balance": "Balanç",
-    "transactions": "Transaccions",
+    "transactions": "Moviments",
     "activeBudgets": "Pressupostos actius",
-    "recentTransactions": "Transaccions recents",
+    "recentTransactions": "Moviments recents",
     "spent": "gastat",
     "monthly": "Mensual"
   },
   "quickTransaction": {
-    "title": "Afegir transacció ràpida",
-    "addTransaction": "Afegir transacció",
+    "title": "Afegir moviment ràpid",
+    "addTransaction": "Afegir moviment",
     "type": "Tipus",
     "descriptionPlaceholder": "Ex: Compra supermercat, pagament nòmina...",
     "associateDebt": "Associar a deute (opcional)",
@@ -865,7 +865,7 @@
     "title": "Iniciar sessió",
     "subtitle": "Introdueix el teu usuari i contrasenya",
     "username": "Usuari",
-    "usernamePlaceholder": "p. ex. sergio, ana, javier",
+    "usernamePlaceholder": "El teu usuari",
     "password": "Contrasenya",
     "passwordPlaceholder": "La teva contrasenya",
     "login": "Entrar",
@@ -948,19 +948,19 @@
     "business": "Negoci"
   },
   "recurring": {
-    "title": "Transaccions recurrents",
+    "title": "Moviments recurrents",
     "subtitle": "Ingressos i despeses que es generen automàticament",
-    "new": "Nova recurrent",
+    "new": "Nou recurrent",
     "edit": "Editar recurrent",
-    "noRecurring": "No tens transaccions recurrents",
+    "noRecurring": "No tens moviments recurrents",
     "name": "Nom",
     "nextDate": "Propera generació",
     "lastGenerated": "Última generació",
     "never": "Mai",
-    "active": "Activa",
-    "inactive": "Inactiva",
+    "active": "Actiu",
+    "inactive": "Inactiu",
     "triggerNow": "Generar ara",
-    "triggered": "Transacció generada correctament",
+    "triggered": "Moviment generat correctament",
     "endDate": "Data de fi (opcional)",
     "startDate": "Data d'inici",
     "frequencies": {
@@ -985,7 +985,7 @@
     "investmentUpdateError": "Error en actualitzar la inversió"
   },
   "portfolioBuilder": {
-    "title": "Portfolio Builder",
+    "title": "Carteres",
     "uploadFile": "Carregar fitxer Excel",
     "selectFile": "Seleccionar fitxer Excel (.xlsx, .xls)",
     "loading": "Carregant fitxer...",
@@ -1075,10 +1075,10 @@
       "noFunds": "No hi ha fons en aquesta categoria. Afegeix-ne un més avall.",
       "noHoldings": "Calen les teves inversions per calcular el repartiment."
     },
-    "accessDeniedTitle": "Accés al Portfolio Builder restringit",
-    "accessDeniedDescription": "Aquest compte no té accés al Portfolio Builder. Contacta amb en Javier perquè et concedeixi permisos si ho considera necessari.",
+    "accessDeniedTitle": "Accés a Carteres restringit",
+    "accessDeniedDescription": "Aquest compte no té accés a Carteres. Contacta amb en Javier perquè et concedeixi permisos si ho considera necessari.",
     "errors": {
-      "loadConfig": "Error en carregar la configuració del Portfolio Builder"
+      "loadConfig": "Error en carregar la configuració de Carteres"
     },
     "sections": {
       "ratios": {
@@ -1156,10 +1156,9 @@
   "adminAccess": {
     "forbiddenTitle": "Només en Javier o un administrador poden accedir a aquest panell",
     "forbiddenDescription": "No tens permisos suficients per gestionar accessos.",
-    "title": "Gestió d'accessos",
-    "subtitle": "Activa o desactiva l'accés a les diferents parts de l'aplicació per a cada usuari.",
-    "moduleFinances": "Mòdul Diners",
-    "moduleConga": "Mòdul Casa",
+    "title": "Accessos",
+    "moduleFinances": "Diners",
+    "moduleConga": "Casa",
     "newUser": "Nou usuari",
     "newUserId": "Usuari",
     "newUserName": "Nom",
@@ -1172,8 +1171,8 @@
     "roleAdmin": "admin",
     "roleUser": "usuari",
     "testAccount": "Compte de test",
-    "portfolioBuilderLabel": "Portfolio Builder",
-    "financesLabel": "Finances",
+    "portfolioBuilderLabel": "Carteres",
+    "financesLabel": "Moviments",
     "businessesLabel": "Negocis",
     "canChangePasswordLabel": "Canvi contrasenya",
     "mainAdminLabel": "Administrador principal (permisos fixos)",
@@ -1191,54 +1190,40 @@
     "lastLoginAgo": "fa {time}"
   },
   "conga": {
-    "newMap": {
-      "title": "Mapa nou sense desar",
-      "discard": "Descartar",
-      "discardConfirm": "Vols descartar el mapa? No es pot desfer."
-    },
-    "kinds": {
-      "vacuum": "Aspirat",
-      "mop": "Fregat",
-      "both": "Aspirat i fregat"
-    },
     "title": "Neteja",
-    "tabs": {
-      "map": "Mapa",
-      "orders": "Horaris",
-      "consumables": "Recanvis",
-      "history": "Historial"
-    },
-    "status": "Estat",
-    "battery": "Bateria",
-    "charging": "carregant",
-    "current": "Aquesta neteja",
-    "last": "Última neteja",
-    "none": "Cap",
     "states": {
       "docked": "A la base",
-      "cleaning": "Netejant",
       "mapping": "Mapejant",
       "paused": "En pausa",
       "returning": "Tornant a la base",
       "idle": "En espera",
       "error": "Error",
-      "unknown": "Connectant...",
-      "cleaningRoom": "Netejant {room}"
+      "unknown": "Connectant..."
+    },
+    "cleaning": {
+      "vacuum": "Aspirant",
+      "mop": "Fregant",
+      "both": "Aspirant i fregant"
     },
     "offline": {
       "server": "Sense connexió",
       "relay": "Raspberry desconnectada",
       "robot": "Robot desconnectat"
     },
+    "charging": "carregant",
+    "discardMap": "Vols descartar el mapa? No es pot desfer.",
+    "newMap": "Mapa nou sense desar",
+    "discard": "Descartar",
     "map": {
-      "label": "Mapa de la casa",
-      "fit": "Centrar el mapa",
+      "label": "Plànol de la casa",
+      "fit": "Centrar",
       "zone": "Zona",
-      "zoneCancel": "Treure",
+      "zoneCancel": "Treure zona",
       "zoneHint": "Arrossega per marcar",
-      "waiting": "Carregant mapa...",
-      "empty": "Sense mapa",
-      "noActive": "Sense mapa actiu"
+      "waiting": "Carregant plànol...",
+      "empty": "Sense plànol",
+      "zoomIn": "Ampliar",
+      "zoomOut": "Reduir"
     },
     "rooms": "Habitacions",
     "actions": {
@@ -1246,16 +1231,17 @@
       "resume": "Reprendre",
       "zone": "Netejar zona",
       "all": "Netejar-ho tot",
-      "one": "Netejar 1 habitació",
+      "one": "Netejar {name}",
       "many": "Netejar {count} habitacions",
       "home": "A la base",
-      "locate": "Localitzar"
+      "locate": "Localitzar",
+      "stop": "Aturar"
     },
     "fan": "Succió",
     "water": "Aigua",
     "twice": "Dues passades",
     "fanLevels": {
-      "Off": "Apagada",
+      "Off": "Aturada",
       "Eco": "Eco",
       "Normal": "Normal",
       "Turbo": "Turbo"
@@ -1268,6 +1254,7 @@
     },
     "days": ["Dl", "Dt", "Dc", "Dj", "Dv", "Ds", "Dg"],
     "orders": {
+      "title": "Horaris",
       "new": "Nou horari",
       "edit": "Editar horari",
       "empty": "Sense horaris",
@@ -1275,7 +1262,7 @@
       "time": "Hora",
       "days": "Dies",
       "defaultName": "Neteja",
-      "wholeHouse": "Tota la casa",
+      "wholeHouse": "tota la casa",
       "daily": "Cada dia",
       "weekdays": "De dilluns a divendres",
       "once": "Una vegada",
@@ -1283,35 +1270,37 @@
       "deleteConfirm": "Vols eliminar aquest horari?"
     },
     "consumables": {
+      "title": "Recanvis",
       "main_brush": "Raspall central",
       "side_brush": "Raspall lateral",
       "filter": "Filtre HEPA",
       "dishcloth": "Mopa",
-      "left": "Queden {left} h",
       "reset": "Posar a zero",
       "resetConfirm": "Vols posar a zero {name}?",
       "empty": "Sense dades"
     },
     "history": {
-      "empty": "Sense neteges"
+      "title": "Historial",
+      "empty": "Sense neteges",
+      "all": "Veure-ho tot"
     },
     "notices": {
       "sent": "Enviat",
       "saved": "Desat",
       "deleted": "Eliminat",
-      "error": "No s'ha pogut fer",
       "offline": "Sense connexió",
-      "timeout": "Sense resposta"
+      "timeout": "Sense resposta",
+      "error": "No s'ha pogut fer"
     },
     "faults": {
       "500": "Làser bloquejat: retira el que l'obstrueix",
       "501": "Roda a l'aire: posa el robot a terra",
       "502": "Bateria baixa: carrega el robot",
-      "503": "Posa el dipòsit de brutícia i el filtre HEPA",
+      "503": "Posa el dipòsit de pols i el filtre HEPA",
       "504": "Camp magnètic fort: canvia el robot de lloc",
       "505": "Treu els obstacles del costat de la base i torna-ho a provar",
       "506": "Neteja els sensors anticol·lisió i torna-ho a provar",
-      "507": "No s'ha pogut tornar a situar: tria un recorregut més curt",
+      "507": "No s'ha pogut ubicar: tria un recorregut més curt",
       "508": "Posa el robot a terra i engega'l",
       "509": "Neteja els sensors anticaiguda i canvia el robot de lloc",
       "510": "Para-xocs encallat o bloquejat",
@@ -1328,29 +1317,30 @@
       "521": "Posa bé el dipòsit d'aigua",
       "522": "Falta la mopa: posa-la",
       "523": "Revisa el filtre: neteja'l i asseca'l",
-      "525": "Dipòsit d'aigua baix",
+      "525": "Nivell d'aigua baix",
       "526": "Potser cal netejar la mopa",
       "527": "Dipòsit de pols ple",
       "529": "Instal·la el dipòsit d'aigua 2 en 1 i la mopa",
-      "530": "Temperatura de la bateria anormal",
+      "530": "Temperatura de la bateria anòmala",
       "531": "Temperatura de la bateria normalitzada",
       "533": "Apagada automàtica: massa temps en espera",
       "534": "Apagada automàtica: bateria per sota del 15 %",
-      "550": "Temperatura de la bateria anormal",
+      "550": "Temperatura de la bateria anòmala",
       "551": "Temperatura de la bateria normalitzada",
       "559": "Error en crear el mapa",
-      "560": "Raspall lateral anormal: comprova'l i neteja'l",
-      "561": "Sensor de reconeixement visual anormal",
-      "562": "Sensor infraroig de cantonades anormal",
-      "563": "Ha caigut el dipòsit de pols",
-      "564": "Ha caigut el dipòsit d'aigua 2 en 1",
+      "560": "Error al raspall lateral: comprova'l i neteja'l",
+      "561": "Error al sensor de reconeixement visual",
+      "562": "Error al sensor infraroig de cantonades",
+      "563": "S'ha desprès el dipòsit de pols",
+      "564": "S'ha desprès el dipòsit d'aigua 2 en 1",
       "565": "Làser bloquejat: retira el que l'obstrueix",
-      "566": "Ha caigut el dipòsit d'aigua",
+      "566": "S'ha desprès el dipòsit d'aigua",
       "567": "Raspall central: protecció per sobrecorrent",
       "605": "Aigua insuficient: vibració de la mopa desactivada; afegeix-hi aigua",
-      "2000": "Buida el dipòsit de pols: fa molt de temps que no es neteja",
-      "2003": "Bateria massa baixa per a la programació",
+      "2000": "Buida el dipòsit de pols: fa molt que no es buida",
+      "2003": "Bateria massa baixa per a l'horari",
       "2114": "15 h netejant sense buidar: buida el dipòsit de pols"
-    }
+    },
+    "secondPass": "2a passada"
   }
 }

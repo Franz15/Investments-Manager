@@ -372,9 +372,7 @@ const PortfolioBuilder = () => {
 
         if (status === 403) {
           setForbidden(true);
-          setError(
-            message || 'No tienes permisos para acceder al Portfolio Builder con esta cuenta.'
-          );
+          setError(message || 'No tienes permisos para acceder a Carteras con esta cuenta.');
         } else {
           setError(
             message ||
@@ -1066,11 +1064,11 @@ const PortfolioBuilder = () => {
             <AlertCircle className="w-10 h-10 text-amber-500" />
           </div>
           <h1 className="text-xl font-semibold mb-2">
-            {t('portfolioBuilder.accessDeniedTitle') || 'Acceso a Portfolio Builder restringido'}
+            {t('portfolioBuilder.accessDeniedTitle') || 'Acceso a Carteras restringido'}
           </h1>
           <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">
             {error ||
-              'Esta cuenta no tiene acceso al Portfolio Builder. Contacta con Javier para que te otorgue permisos si lo considera necesario.'}
+              'Esta cuenta no tiene acceso a Carteras. Contacta con Javier para que te otorgue permisos si lo considera necesario.'}
           </p>
         </div>
       </div>

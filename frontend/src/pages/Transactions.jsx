@@ -232,7 +232,7 @@ const Transactions = () => {
       resetForm();
     } catch (error) {
       console.error('Error saving transaction:', error);
-      alert(error.response?.data?.message || 'Error al guardar la transacción');
+      alert(error.response?.data?.message || 'Error al guardar el movimiento');
     }
   };
 
@@ -559,7 +559,7 @@ const Transactions = () => {
         </div>
         <div className="card">
           <div className="text-sm text-gray-600 dark:text-gray-400">
-            {t('transactions.count') || 'Total transacciones'}
+            {t('transactions.count') || 'Total movimientos'}
           </div>
           <div className="text-2xl font-bold text-gray-900 dark:text-gray-100 mt-1">
             {statistics.count}
@@ -971,7 +971,7 @@ const Transactions = () => {
             <div className="text-center py-8 text-gray-500 dark:text-gray-400">
               {hasActiveFilters
                 ? t('transactions.noFilteredTransactions') ||
-                  'No hay transacciones que coincidan con los filtros'
+                  'No hay movimientos que coincidan con los filtros'
                 : t('transactions.noTransactions')}
             </div>
           )}

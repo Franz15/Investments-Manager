@@ -121,7 +121,7 @@ app.use('/api/bank-connections', bankConnectionRoutes);
 // Root route
 app.get('/', (req, res) => {
   res.json({
-    message: 'Investments Manager API',
+    message: 'Lar API',
     version: '0.3',
     endpoints: {
       health: '/api/health',
