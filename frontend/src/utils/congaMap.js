@@ -145,17 +145,17 @@ export const traceRegion = (width, height, inside, tolerance = 0.71) => {
 };
 
 /**
- * Tramos del recorrido que han limpiado, según `cleanedAt`. Fuera quedan los desplazamientos,
- * salvo los últimos puntos: el mapa puede llegar algo después que la posición.
+ * Tramos de un trazo que han limpiado: puntos [x, y, confirmado]. Fuera quedan los
+ * desplazamientos. En el trazo en curso, `lag` deja pasar los últimos: el mapa que los confirma
+ * puede llegar algo después que la posición.
  */
-export const cleanedRuns = (points, cleanedAt, lag = 15) => {
+export const cleanedRuns = (points, lag = 0) => {
   const runs = [];
   let lastCleaned = -Infinity;
   let previous = -Infinity;
   points.forEach((point, i) => {
-    const cleaned = cleanedAt(point);
-    if (cleaned) lastCleaned = i;
-    if (!cleaned && (i < points.length - lag || i - lastCleaned > lag)) return;
+    if (point[2]) lastCleaned = i;
+    else if (i < points.length - lag || i - lastCleaned > lag) return;
     if (previous === i - 1) runs.at(-1).push(point);
     else runs.push([point]);
     previous = i;
@@ -186,9 +186,10 @@ export class MapCanvas {
     this.shapes = null; // { house, rooms: Map(id → Path2D), cleaned }
     this.pose = null;
     this.trail = [];
-    this.second = []; // recorrido de la segunda pasada
+    this.strokes = []; // por dónde ha limpiado y cómo: { water, pass, points }
+    this.layer = document.createElement('canvas');
     this.cleaning = false;
-    this.water = null; // nivel de agua si está fregando
+    this.water = null; // nivel de agua si friega ahora
 
     this.selectedRooms = [];
     this.tool = null; // null | "zone"
@@ -221,12 +222,12 @@ export class MapCanvas {
     this.render();
   }
 
-  setMap(mapData, pose, trail, second) {
+  setMap(mapData, pose, trail, strokes) {
     const before = this.map?.bbox;
     this.map = mapData;
     this.pose = pose;
     this.trail = trail || [];
-    this.second = second || [];
+    this.strokes = strokes || [];
     if (!mapData?.cells_b64 || !mapData.bbox) {
       this.grid = this.shapes = null;
       this.render();
@@ -274,10 +275,10 @@ export class MapCanvas {
     this.render();
   }
 
-  setPose(pose, trail, second) {
+  setPose(pose, trail, strokes) {
     this.pose = pose;
     this.trail = trail || [];
-    this.second = second || [];
+    this.strokes = strokes || [];
     this.render();
   }
 
@@ -400,28 +401,12 @@ export class MapCanvas {
         : colors.rooms[id % colors.rooms.length];
       ctx.fill(shape, 'evenodd');
     }
-    // Lo limpio, como un trazo del ancho del robot; la segunda pasada, encima y más intensa
-    const swath = (runs, alpha) => {
-      ctx.save();
-      ctx.clip(this.shapes.house, 'evenodd');
-      ctx.beginPath();
-      for (const run of runs) {
-        run.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
-      }
-      ctx.strokeStyle = `${done}${alpha}`;
-      ctx.lineWidth = ROBOT_WIDTH / this.map.world.res;
-      ctx.stroke();
-      ctx.restore();
-    };
-    const toCells = (points) => points.map((point) => this.worldToCell(point));
-    if (this.trail.length > 1) {
-      const runs = cleanedRuns(toCells(this.trail), (point) => this._cleanedAt(point));
-      swath(runs, '4d');
-    } else if (this.shapes.cleaned) {
-      ctx.fillStyle = `${done}4d`;
+    if (this.strokes.length) this._paintStrokes(dpr);
+    else if (this.shapes.cleaned) {
+      // Marcado por el robot sin que se sepa cómo lo limpió
+      ctx.fillStyle = `${colors.text}26`;
       ctx.fill(this.shapes.cleaned, 'evenodd');
     }
-    if (this.second.length > 1) swath([toCells(this.second)], '80');
 
     // Zonas guardadas en el robot: 301 sin fregar, 201 de limpieza (doble pasada), resto prohibidas
     for (const zone of this.map.stored_zones || []) {
@@ -537,24 +522,45 @@ export class MapCanvas {
     }
   }
 
+  /**
+   * Lo limpio, como trazos del ancho del robot. En una capa aparte para que el último trazo
+   * sustituya a lo que pisa en vez de mezclar colores.
+   */
+  _paintStrokes(dpr) {
+    const { ctx, canvas, layer } = this;
+    Object.assign(layer, { width: canvas.width, height: canvas.height }); // también la limpia
+    const pen = layer.getContext('2d');
+    pen.setTransform(dpr * this.scale, 0, 0, dpr * this.scale, dpr * this.ox, dpr * this.oy);
+    pen.clip(this.shapes.house, 'evenodd');
+    pen.lineJoin = pen.lineCap = 'round';
+    pen.lineWidth = ROBOT_WIDTH / this.map.world.res;
+    this.strokes.forEach(({ water, pass, points }, i) => {
+      const live = this.cleaning && i === this.strokes.length - 1;
+      pen.beginPath();
+      for (const run of cleanedRuns(points, live ? 15 : 0)) {
+        const [first, ...rest] = run.map((point) => this.worldToCell(point));
+        pen.moveTo(...first);
+        for (const cell of rest.length ? rest : [first]) pen.lineTo(...cell);
+      }
+      pen.globalCompositeOperation = 'destination-out';
+      pen.strokeStyle = '#000';
+      pen.stroke();
+      pen.globalCompositeOperation = 'source-over';
+      pen.strokeStyle = `${WATER[water] ?? this.colors.vacuum}${pass === 2 ? 'a6' : '4d'}`;
+      pen.stroke();
+    });
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.drawImage(layer, 0, 0);
+    ctx.restore();
+  }
+
   _toCell(e) {
     const rect = this.canvas.getBoundingClientRect();
     return [
       (e.clientX - rect.left - this.ox) / this.scale,
       (e.clientY - rect.top - this.oy) / this.scale,
     ];
-  }
-
-  // Con una casilla de margen: el robot no las marca todas
-  _cleanedAt([cx, cy]) {
-    // Sin habitaciones el robot no marca lo limpio: vale todo el recorrido
-    if (!this.rooms().length) return true;
-    for (let y = Math.floor(cy) - 1; y <= cy + 1; y++) {
-      for (let x = Math.floor(cx) - 1; x <= cx + 1; x++) {
-        if (x >= 0 && x < this.gw && isCleaned(this.grid[y * this.gw + x] ?? 0)) return true;
-      }
-    }
-    return false;
   }
 
   _roomAt([cx, cy]) {

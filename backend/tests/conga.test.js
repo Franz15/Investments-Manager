@@ -154,36 +154,17 @@ describe('puente WebSocket', () => {
     await until(() => !getState().relay_online);
   });
 
-  it('apunta por dónde va la segunda pasada y la olvida al empezar otra limpieza', async () => {
+  it('manda los trazos con el estado y el mapa', async () => {
     const ws = await connectAgent();
     const event = (name, data) => ws.send(JSON.stringify({ type: 'event', event: name, data }));
-    const cleaning = (repeat) =>
-      event('state', { state: { state: 'cleaning', repeat_clean: repeat } });
-    const pose = (...point) => event('pose', { robot: {}, trail: [point] });
     const map = async () => (await call('robot', '/api/conga/map')).json();
-
-    cleaning(0);
-    pose(1, 1);
-    cleaning(1);
-    pose(2, 2);
-    pose(2, 2.01); // casi parado: no suma
-    event('state', { state: { state: 'paused', repeat_clean: 1 } });
-    cleaning(1);
-    pose(3, 3);
+    event('state', { prefs: { water: 'Bajo' }, state: { state: 'docked' } });
+    event('state', { prefs: { water: 'Bajo' }, state: { state: 'cleaning' } });
+    event('pose', { robot: {}, trail: [[1, 1]] });
     await vi.waitFor(async () =>
-      expect((await map()).second).toEqual([
-        [2, 2],
-        [3, 3],
-      ])
+      expect((await map()).strokes).toMatchObject([{ water: 'Bajo', pass: 1, points: [[1, 1, 1]] }])
     );
-
-    // El aviso de segunda pasada se queda puesto hasta que el robot manda el siguiente estado
-    event('state', { state: { state: 'docked', repeat_clean: 1 } });
-    cleaning(1);
-    pose(4, 4);
-    await vi.waitFor(async () => expect((await map()).trail).toEqual([[4, 4]]));
-    expect((await map()).second).toEqual([]);
-    expect(getState().second_pass).toBe(false);
+    expect(getState()).toMatchObject({ water_in_use: 'Bajo', second_pass: false });
     ws.close();
     await until(() => !getState().relay_online);
   });

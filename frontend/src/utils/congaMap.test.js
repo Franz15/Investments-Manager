@@ -72,16 +72,14 @@ test('lo aspirado no se confunde con el azul de lo fregado', () => {
 });
 
 test('el trazo de lo limpio deja fuera los desplazamientos', () => {
-  const points = Array.from({ length: 100 }, (_, x) => [x, 0]);
-  const cleaned = ([x]) => (x >= 20 && x < 40) || (x >= 60 && x < 95);
+  const cleaned = (x) => (x >= 20 && x < 40) || (x >= 60 && x < 95);
+  const points = Array.from({ length: 100 }, (_, x) => [x, 0, cleaned(x) ? 1 : 0]);
   const spans = (runs) => runs.map((run) => [run[0][0], run.at(-1)[0]]);
-  // El segundo tramo llega hasta el robot aunque el mapa aún no lo marque
-  assert.deepEqual(spans(cleanedRuns(points, cleaned)), [
+  assert.deepEqual(spans(cleanedRuns(points)), [
     [20, 39],
-    [60, 99],
+    [60, 94],
   ]);
-  assert.deepEqual(
-    cleanedRuns(points, () => false),
-    []
-  );
+  // En marcha, el último tramo llega hasta el robot aunque el mapa aún no lo confirme
+  assert.deepEqual(spans(cleanedRuns(points, 15)).at(-1), [60, 99]);
+  assert.deepEqual(cleanedRuns([[0, 0, 0]], 15), []);
 });

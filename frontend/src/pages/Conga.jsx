@@ -21,8 +21,6 @@ import { numberFormat } from '../utils/format';
 import { useTheme } from '../contexts/ThemeContext';
 import { useTranslation } from '../contexts/TranslationContext';
 
-// Avisos del robot: falta la mopa o el depósito de agua, o están mal puestos
-const NO_MOP_FAULTS = [521, 522, 529, 564, 566];
 const CONSUMABLES = ['main_brush', 'side_brush', 'filter', 'dishcloth'];
 const FAN = ['Off', 'Eco', 'Normal', 'Turbo'];
 const WATER = ['Off', 'Bajo', 'Medio', 'Alto'];
@@ -318,10 +316,10 @@ const Conga = () => {
     const close = openCongaStream((event, data) => {
       if (event === 'state') setSnap(data);
       else if (event === 'map') {
-        map.setMap(data.map, data.pose, data.trail, data.second);
+        map.setMap(data.map, data.pose, data.trail, data.strokes);
         setMapData(data);
         setSelected(map.selectedRooms);
-      } else if (event === 'pose') map.setPose(data.robot, data.trail, data.second);
+      } else if (event === 'pose') map.setPose(data.robot, data.trail, data.strokes);
       else setSnap((s) => ({ ...s, [event]: data })); // orders | history
     }, setLinked);
     return () => {
@@ -339,12 +337,9 @@ const Conga = () => {
   // El add-on manda los avisos en castellano; en catalán se traducen por su código
   const faultKey = `conga.faults.${st.fault}`;
   const warning = t(faultKey) === faultKey ? st.warning : t(faultKey);
-  // El robot no dice por dónde ha fregado: se deduce de los ajustes y de si avisa de que falta la mopa.
-  // shortcut: un horario con otra agua se pinta con el ajuste general, hasta que el add-on lo mande.
-  const mopping =
-    Boolean(prefs.water) && prefs.water !== 'Off' && !NO_MOP_FAULTS.includes(st.fault);
-  const water = mopping ? prefs.water : null;
-  const cleaningKind = !mopping ? 'vacuum' : prefs.fan === 'Off' ? 'mop' : 'both';
+  // Lo decide el servidor: ajuste de agua y si el robot avisa de que falta la mopa
+  const water = snap?.water_in_use ?? null;
+  const cleaningKind = !water ? 'vacuum' : prefs.fan === 'Off' ? 'mop' : 'both';
 
   useEffect(() => {
     mapRef.current.setMode({ cleaning: running, water });
