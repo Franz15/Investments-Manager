@@ -3,9 +3,11 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import mongoose from 'mongoose';
 import path from 'path';
+import { createRequire } from 'module';
 import { fileURLToPath } from 'url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const { version } = createRequire(import.meta.url)('./package.json');
 import accountRoutes from './routes/accountRoutes.js';
 import subAccountRoutes from './routes/subAccountRoutes.js';
 import transactionRoutes from './routes/transactionRoutes.js';
@@ -122,7 +124,7 @@ app.use('/api/bank-connections', bankConnectionRoutes);
 app.get('/', (req, res) => {
   res.json({
     message: 'Lar API',
-    version: '0.3',
+    version,
     endpoints: {
       health: '/api/health',
       auth: '/api/auth',

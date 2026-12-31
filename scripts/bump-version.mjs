@@ -1,11 +1,22 @@
-// Sube la versión en todos los package.json (y sus lockfiles) a la vez.
-// Uso: npm run version:bump -- 0.3.5 (o 0.3.5.1 para un arreglo pequeño)
+// Sube la versión en todos los package.json (y sus lockfiles) y escribe su entrada en CHANGELOG.md
+// con los commits desde la anterior. Uso: npm run version:bump -- 0.5.0 (función nueva) o 0.4.1
+// (arreglo). Después, repasar la entrada y hacer el commit «version X.Y.Z»: es el que marca hasta
+// dónde llega cada versión.
 // El frontend muestra frontend/package.json (barra lateral y login).
+import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { addEntry, changelogEntry } from './changelog.mjs';
 
 const version = process.argv[2];
-if (!/^\d+(\.\d+){2,3}$/.test(version || '')) {
-  console.error('Uso: npm run version:bump -- X.Y.Z o X.Y.Z.W');
+if (!/^\d+\.\d+\.\d+$/.test(version || '')) {
+  console.error('Uso: npm run version:bump -- X.Y.Z');
+  process.exit(1);
+}
+
+const CHANGELOG = 'CHANGELOG.md';
+const changelog = existsSync(CHANGELOG) ? readFileSync(CHANGELOG, 'utf8') : '';
+if (changelog.includes(`## ${version} (`)) {
+  console.error(`La ${version} ya está en ${CHANGELOG}`);
   process.exit(1);
 }
 
@@ -25,3 +36,10 @@ for (const file of files) {
   writeFileSync(file, JSON.stringify(json, null, 2) + '\n');
   console.log(`${file} -> ${version}`);
 }
+
+const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
+const last = git('log', '-1', '--format=%H', '-E', '--grep=^version [0-9]');
+const subjects = git('log', '--reverse', '--no-merges', '--format=%s', `${last}..HEAD`).split('\n');
+const today = new Date().toLocaleDateString('sv-SE'); // AAAA-MM-DD en hora local
+writeFileSync(CHANGELOG, addEntry(changelog, changelogEntry(version, today, subjects)));
+console.log(`${CHANGELOG} -> ${version}`);
