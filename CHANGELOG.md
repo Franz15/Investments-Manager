@@ -1,5 +1,24 @@
 # Cambios
 
+## 0.4.0 (2026-12-31)
+
+### Novedades
+
+- La app se llama Lar y se divide en Dinero y Casa, con acceso por usuario (FEAT-45)
+- Limpieza: la Conga, desde cualquier sitio, con plano en vivo, zonas, horarios, recambios e historial (FEAT-45, FEAT-46)
+- Secciones con nombres nuevos: Resumen, Carteras, Movimientos y Accesos (FEAT-46)
+- Carteras: comparar con tus inversiones, repartir una aportación y guardar varias (FEAT-44)
+- Rediseño de la interfaz (FEAT-43)
+
+### Mejoras
+
+- Carga más rápida (FEAT-43)
+
+### Arreglos
+
+- Carteras muestra y guarda bien los fondos (FIX-42)
+- Vuelve el login anterior (FIX-43)
+
 ## 0.3.7.1 (2026-12-20)
 
 ### Arreglos
