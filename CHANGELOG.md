@@ -17,7 +17,7 @@
 ### Arreglos
 
 - Carteras muestra y guarda bien los fondos (FIX-42)
-- Vuelve el login anterior (FIX-43)
+- Vuelve la pantalla de entrada anterior, y el icono de carga gira siempre (FIX-43)
 
 ## 0.3.7.1 (2026-12-20)
 
@@ -31,7 +31,7 @@
 
 - Las subcategorías suman en la previsión de su categoría madre (FEAT-41)
 - Previsiones con sección de ahorro e inversión y colores nuevos (FEAT-41)
-- Split y contrasplit, y editar una inversión sin perder el historial (FEAT-42)
+- Registrar un split o contrasplit (la empresa divide o agrupa sus acciones), y editar una inversión sin perder el historial (FEAT-42)
 
 ## 0.3.6 (2026-12-16)
 
@@ -47,7 +47,7 @@
 
 ### Arreglos
 
-- Versión de la app desde package.json en login y barra lateral (FIX-39)
+- La versión que se ve al entrar y en el menú es siempre la real (FIX-39)
 
 ## 0.3.4 (2026-12-16)
 
@@ -65,14 +65,14 @@
 
 ### Arreglos
 
-- Balance-daily y evolution con coste lineal (FIX-36)
+- Las gráficas de evolución cargan mucho más rápido (FIX-36)
 
 ## 0.3.1 (2026-07-23)
 
 ### Novedades
 
-- MCP de Claude con acceso admin multiperfil (FEAT-37)
+- Claude puede consultar y apuntar en las cuentas de la familia (FEAT-37)
 
 ### Arreglos
 
-- Escalera de rangos para el historial completo de bancos (FIX-35)
+- Al conectar un banco se importa todo el historial que deja pedir (FIX-35)

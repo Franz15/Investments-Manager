@@ -4,7 +4,7 @@ const TITLE = '# Cambios';
 
 export const changelogEntry = (version, date, subjects) => {
   const commits = subjects
-    .map((subject) => subject.match(/^(feat|perf|security|fix)(?:\(([^)]+)\))?: (.+)$/))
+    .map((subject) => subject.match(/^(feat|perf|security|fix)(?:\(([^)]+)\))?!?: (.+)$/))
     .filter(Boolean)
     .map(([, type, id, text]) => ({ type, id, text }));
   const features = new Set(commits.filter((c) => c.type === 'feat' && c.id).map((c) => c.id));
