@@ -23,6 +23,8 @@ const mix = (from, to, amount) => {
     .join(',')})`;
 };
 const LAR_GOLD = '#c9961a';
+// Más agua, azul más profundo. La segunda pasada usa el mismo tono con más intensidad
+const WATER = { Bajo: '#7cc8e8', Medio: '#4690ea', Alto: '#3560cf' };
 const hueOf = (hex) => {
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
   const max = Math.max(r, g, b);
@@ -45,13 +47,11 @@ const readColors = () => {
   const surface = cssVar('--tc-surface', '#ffffff');
   const text = cssVar('--tc-text-1', '#16181b');
   const accent = cssVar('--user-color-600', '#b58717');
-  const mop = cssVar('--tc-info', '#3b82f6');
   return {
     surface,
     text,
     accent,
-    mop,
-    vacuum: vacuumColor(accent, mop),
+    vacuum: vacuumColor(accent, WATER.Medio),
     wall: mix(surface, text, 0.5),
     // Tres tonos para distinguir habitaciones contiguas sin puerta
     rooms: [0.08, 0.14, 0.2].map((amount) => mix(surface, text, amount)),
@@ -188,7 +188,7 @@ export class MapCanvas {
     this.trail = [];
     this.second = []; // recorrido de la segunda pasada
     this.cleaning = false;
-    this.mopping = false;
+    this.water = null; // nivel de agua si está fregando
 
     this.selectedRooms = [];
     this.tool = null; // null | "zone"
@@ -281,8 +281,8 @@ export class MapCanvas {
     this.render();
   }
 
-  setMode({ cleaning, mopping }) {
-    Object.assign(this, { cleaning, mopping });
+  setMode({ cleaning, water }) {
+    Object.assign(this, { cleaning, water });
     this.render();
   }
 
@@ -380,7 +380,7 @@ export class MapCanvas {
     if (!this.shapes) return;
 
     const px = 1 / scale; // un píxel de pantalla en celdas
-    const done = this.mopping ? colors.mop : colors.vacuum;
+    const done = WATER[this.water] ?? colors.vacuum;
     const line = (points, close) => {
       ctx.beginPath();
       points.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));

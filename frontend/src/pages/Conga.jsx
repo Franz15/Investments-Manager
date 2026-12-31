@@ -343,11 +343,12 @@ const Conga = () => {
   // shortcut: un horario con otra agua se pinta con el ajuste general, hasta que el add-on lo mande.
   const mopping =
     Boolean(prefs.water) && prefs.water !== 'Off' && !NO_MOP_FAULTS.includes(st.fault);
+  const water = mopping ? prefs.water : null;
   const cleaningKind = !mopping ? 'vacuum' : prefs.fan === 'Off' ? 'mop' : 'both';
 
   useEffect(() => {
-    mapRef.current.setMode({ cleaning: running, mopping });
-  }, [running, mopping]);
+    mapRef.current.setMode({ cleaning: running, water });
+  }, [running, water]);
   useEffect(() => {
     if (!inProgress) mapRef.current.setActiveZone(null);
   }, [inProgress]);
