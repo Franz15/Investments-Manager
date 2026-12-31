@@ -15,6 +15,10 @@ if (!/^\d+\.\d+\.\d+$/.test(version || '')) {
 
 process.chdir(fileURLToPath(new URL('..', import.meta.url)));
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trim();
+if (git('branch', '--show-current') !== 'develop') {
+  console.error('La versión se sube en develop, no en la rama de un cambio');
+  process.exit(1);
+}
 if (git('status', '--porcelain', 'package.json', 'CHANGELOG.md')) {
   console.error('Hay una versión a medias: haz commit o deshaz package.json y CHANGELOG.md');
   process.exit(1);
@@ -46,8 +50,16 @@ for (const file of files) {
   console.log(`${file} -> ${version}`);
 }
 
-// El último commit que cambió el número, se llame como se llame (también tras un squash)
-const last = git('log', '-1', '--format=%H', '-G^  "version":', '--', 'package.json');
+// El último commit de develop que cambió el número, se llame como se llame
+const last = git(
+  'log',
+  '-1',
+  '--first-parent',
+  '--format=%H',
+  '-G^  "version":',
+  '--',
+  'package.json'
+);
 const subjects = git('log', '--reverse', '--no-merges', '--format=%s', `${last}..HEAD`).split('\n');
 const today = new Date().toLocaleDateString('sv-SE'); // AAAA-MM-DD en hora local
 writeFileSync(CHANGELOG, addEntry(changelog, changelogEntry(version, today, subjects)));
