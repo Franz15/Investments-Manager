@@ -14,8 +14,11 @@ export const openCongaStream = (onEvent, onLink) => {
         headers: { Authorization: `Bearer ${localStorage.getItem('authToken')}` },
         signal: abort.signal,
       });
-      // Sin permiso o sesión caducada: reintentar no arregla nada
-      if (res.status === 401 || res.status === 403) return onLink(false);
+      if (res.status === 401 || res.status === 403) {
+        onLink(false);
+        // Con la sesión caducada, el interceptor de api lleva al login
+        return api.get('/users/me').catch(() => {});
+      }
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       onLink(true);
       const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();

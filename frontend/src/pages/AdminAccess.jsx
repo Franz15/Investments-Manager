@@ -323,15 +323,9 @@ const AdminAccess = () => {
       <div className="max-w-4xl mx-auto space-y-6">
         <div className="flex items-center gap-3">
           <ShieldCheck className="w-6 h-6 shrink-0 text-amber-600 dark:text-amber-400" />
-          <div>
-            <h1 className="text-xl font-semibold text-gray-900 dark:text-gray-100">
-              {t('adminAccess.title') || 'Gestión de accesos'}
-            </h1>
-            <p className="text-sm text-gray-500 dark:text-gray-400">
-              {t('adminAccess.subtitle') ||
-                'Activa o desactiva el acceso a las distintas partes de la aplicación para cada usuario.'}
-            </p>
-          </div>
+          <h1 className="text-xl font-semibold text-gray-900 dark:text-gray-100">
+            {t('adminAccess.title') || 'Accesos'}
+          </h1>
         </div>
 
         {error && (
@@ -353,10 +347,10 @@ const AdminAccess = () => {
               {t('adminAccess.usersHeader') || 'Usuario'}
             </span>
             <span className="text-[13px] font-medium text-gray-500 dark:text-gray-400 text-center">
-              {t('adminAccess.portfolioBuilderLabel') || 'Portfolio'}
+              {t('adminAccess.portfolioBuilderLabel') || 'Carteras'}
             </span>
             <span className="text-[13px] font-medium text-gray-500 dark:text-gray-400 text-center">
-              {t('adminAccess.financesLabel') || 'Finanzas'}
+              {t('adminAccess.financesLabel') || 'Movimientos'}
             </span>
             <span className="text-[13px] font-medium text-gray-500 dark:text-gray-400 text-center">
               {t('adminAccess.businessesLabel') || 'Negocios'}
@@ -550,12 +544,12 @@ const AdminAccess = () => {
                       <div className="grid grid-cols-2 gap-x-4 gap-y-3">
                         {[
                           {
-                            label: t('adminAccess.portfolioBuilderLabel') || 'Portfolio Builder',
+                            label: t('adminAccess.portfolioBuilderLabel') || 'Carteras',
                             on: user.permissions?.portfolioBuilder,
                             handler: () => handleTogglePortfolioBuilder(user),
                           },
                           {
-                            label: t('adminAccess.financesLabel') || 'Finanzas',
+                            label: t('adminAccess.financesLabel') || 'Movimientos',
                             on: user.permissions?.canAccessFinances ?? true,
                             handler: () => handleToggleFinances(user),
                           },

@@ -117,7 +117,7 @@ export default function RecurringTransactionsModal({ isOpen, onClose }) {
   }
 
   async function handleDelete(id) {
-    if (!window.confirm('¿Eliminar esta transacción recurrente?')) return;
+    if (!window.confirm('¿Eliminar este movimiento recurrente?')) return;
     try {
       await api.delete(`/recurring-transactions/${id}`);
       setItems((prev) => prev.filter((i) => i._id !== id));

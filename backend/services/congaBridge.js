@@ -3,6 +3,7 @@
 import { WebSocketServer } from 'ws';
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
 import { EventEmitter } from 'node:events';
+import { createStrokes, waterInUse } from './congaStrokes.js';
 
 export const AGENT_PATH = '/api/conga/agent';
 const PING_MS = 30_000;
@@ -13,10 +14,16 @@ export const bus = new EventEmitter().setMaxListeners(0);
 let agent = null;
 let snapshot = null;
 let mapPayload = EMPTY_MAP;
+const strokes = createStrokes();
 const pending = new Map(); // id → { resolve, timer }
 
-export const getState = () => ({ ...snapshot, relay_online: agent !== null });
-export const getMap = () => mapPayload;
+export const getState = () => ({
+  ...snapshot,
+  second_pass: strokes.isSecondPass(),
+  water_in_use: waterInUse(snapshot),
+  relay_online: agent !== null,
+});
+export const getMap = () => ({ ...mapPayload, strokes: strokes.list() });
 
 const publish = (event, data) => bus.emit('event', event, data);
 
@@ -48,26 +55,36 @@ export const sendAction = (action, payload = {}, timeoutMs = 10_000) =>
     agent.send(JSON.stringify({ type: 'action', id, action, payload }));
   });
 
+const setSnapshot = (next) => {
+  strokes.update(snapshot?.state?.state, next);
+  snapshot = next;
+};
+const setMap = (next) => {
+  mapPayload = next;
+  strokes.confirm(next.map);
+};
+
 const handleMessage = (msg) => {
   if (msg?.type === 'hello') {
-    snapshot = msg.state ?? null;
-    mapPayload = msg.map ?? EMPTY_MAP;
+    setSnapshot(msg.state ?? null);
+    setMap(msg.map ?? EMPTY_MAP);
     publish('state', getState());
-    publish('map', mapPayload);
+    publish('map', getMap());
   } else if (msg?.type === 'action_result') {
     const ok = msg.ok === true;
     settle(msg.id, ok ? 200 : 422, { ok, result: msg.result, error: msg.error });
   } else if (msg?.type === 'event' && msg.data != null) {
     const { event, data } = msg;
     if (event === 'state') {
-      snapshot = data;
+      setSnapshot(data);
       publish('state', getState());
     } else if (event === 'map') {
-      mapPayload = data;
-      publish('map', data);
+      setMap(data);
+      publish('map', getMap());
     } else if (event === 'pose') {
       mapPayload = { ...mapPayload, pose: data.robot, trail: data.trail };
-      publish('pose', data);
+      strokes.add(snapshot, data.trail);
+      publish('pose', { ...data, strokes: strokes.list() });
     } else if (event === 'orders' || event === 'history') {
       if (snapshot) snapshot = { ...snapshot, [event]: data };
       publish(event, data);

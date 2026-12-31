@@ -97,41 +97,21 @@ const Login = () => {
 
         {/* Central brand copy */}
         <div className="relative z-10 space-y-6">
-          <div>
-            <p
-              className="text-[10px] font-semibold tracking-[0.18em] uppercase mb-4"
-              style={{ color: 'rgba(201,150,26,0.7)' }}
-            >
-              {t('sidebar.appName')} · Portfolio Manager
-            </p>
-            <h1
-              className="font-bold leading-tight mb-3"
-              style={{
-                fontSize: '2rem',
-                color: 'rgba(255,255,255,0.92)',
-                letterSpacing: '-0.03em',
-              }}
-            >
-              Tu cartera,
-              <br />
-              bajo control.
-            </h1>
-            <p
-              className="text-sm leading-relaxed"
-              style={{ color: 'rgba(255,255,255,0.4)', maxWidth: '280px' }}
-            >
-              Inversiones, cuentas, deudas y presupuestos en un único panel diseñado para inversores
-              serios.
-            </p>
-          </div>
+          <h1
+            className="font-bold leading-tight"
+            style={{
+              fontSize: '2rem',
+              color: 'rgba(255,255,255,0.92)',
+              letterSpacing: '-0.03em',
+            }}
+          >
+            Dinero
+            <br />y casa.
+          </h1>
 
           {/* Feature list */}
           <ul className="space-y-3">
-            {[
-              'Seguimiento de portfolio en tiempo real',
-              'Análisis de rentabilidad por activo',
-              'Control de presupuestos y previsiones',
-            ].map((feat) => (
+            {['Cuentas e inversiones', 'Movimientos y deudas', 'Limpieza'].map((feat) => (
               <li key={feat} className="flex items-center gap-3">
                 <div
                   className="w-4 h-4 rounded-full flex items-center justify-center flex-shrink-0"
@@ -152,7 +132,7 @@ const Login = () => {
 
         {/* Footer of left panel */}
         <p className="relative z-10 text-[11px]" style={{ color: 'rgba(255,255,255,0.2)' }}>
-          {new Date().getFullYear()} {t('sidebar.appName')} — v{packageJson.version} - preview
+          {new Date().getFullYear()} {t('sidebar.appName')} · v{packageJson.version}
         </p>
       </div>
 
@@ -185,7 +165,7 @@ const Login = () => {
               {t('login.title') || 'Bienvenido'}
             </h2>
             <p className="text-sm" style={{ color: 'rgba(255,255,255,0.38)' }}>
-              {t('login.subtitle') || 'Accede a tu panel de inversiones'}
+              {t('login.subtitle') || 'Introduce tu usuario y contraseña'}
             </p>
           </div>
 
@@ -211,7 +191,7 @@ const Login = () => {
                   type="text"
                   value={userId}
                   onChange={(e) => setUserId(e.target.value)}
-                  placeholder={t('login.usernamePlaceholder') || 'tu-usuario'}
+                  placeholder={t('login.usernamePlaceholder') || 'Tu usuario'}
                   autoComplete="username"
                   autoFocus
                   required

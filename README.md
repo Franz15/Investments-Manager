@@ -1,6 +1,6 @@
-# Investments Manager
+# Lar
 
-Dashboard moderno para gestionar cuentas bancarias, transacciones e inversiones con seguimiento en tiempo real y gráficas interactivas.
+Hub personal y familiar de finanzas (cuentas, movimientos, inversiones, carteras y deudas) y casa.
 
 ## 🚀 Características
 

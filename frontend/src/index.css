@@ -330,6 +330,11 @@ svg.lucide {
     transition: background-color 0.12s ease;
   }
 
+  .btn-icon:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
   .btn-icon:hover {
     background: var(--tc-surface-2);
     color: var(--tc-text-1);

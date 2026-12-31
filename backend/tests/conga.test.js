@@ -154,6 +154,21 @@ describe('puente WebSocket', () => {
     await until(() => !getState().relay_online);
   });
 
+  it('manda los trazos con el estado y el mapa', async () => {
+    const ws = await connectAgent();
+    const event = (name, data) => ws.send(JSON.stringify({ type: 'event', event: name, data }));
+    const map = async () => (await call('robot', '/api/conga/map')).json();
+    event('state', { prefs: { water: 'Bajo' }, state: { state: 'docked' } });
+    event('state', { prefs: { water: 'Bajo' }, state: { state: 'cleaning' } });
+    event('pose', { robot: {}, trail: [[1, 1]] });
+    await vi.waitFor(async () =>
+      expect((await map()).strokes).toMatchObject([{ water: 'Bajo', pass: 1, points: [[1, 1, 1]] }])
+    );
+    expect(getState()).toMatchObject({ water_in_use: 'Bajo', second_pass: false });
+    ws.close();
+    await until(() => !getState().relay_online);
+  });
+
   it('reenvía acciones y devuelve el action_result', async () => {
     const ws = await connectAgent();
     ws.on('message', (raw) => {

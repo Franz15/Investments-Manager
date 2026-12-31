@@ -205,7 +205,7 @@ const BankConnections = ({ onSynced }) => {
       setNotice(
         res.data.created === 0
           ? 'Sin movimientos nuevos. Saldo actualizado.'
-          : `${res.data.created} transacciones importadas. Saldo actualizado.`
+          : `${res.data.created === 1 ? '1 movimiento importado' : `${res.data.created} movimientos importados`}. Saldo actualizado.`
       );
       await load();
       onSynced?.(); // la página que nos contiene refresca sus saldos
