@@ -25,6 +25,32 @@ const rvFundDistributionSchema = new mongoose.Schema(
   { _id: false }
 );
 
+/** Lo que define una cartera. En la raíz está la que se está editando; en savedPortfolios, el resto */
+const portfolioFields = {
+  name: { type: String, required: true, default: 'Principal' },
+  allocation: {
+    totalAmountCalculated: { type: Number, default: 120000 },
+    totalReturn: { type: String, default: '5.73%' },
+    categories: [categoryAllocationSchema],
+  },
+  rvDistribution: [rvFundDistributionSchema],
+  /** ISINs de fondos “extra” (no principales de Cartera1) que el usuario ha añadido por categoría */
+  extraFundIsinsByCategory: {
+    type: Object,
+    default: () => ({}),
+  },
+  /** ISINs que el usuario ha quitado de la vista por categoría (incluye principales) */
+  excludedFundIsinsByCategory: {
+    type: Object,
+    default: () => ({}),
+  },
+  /** Mostrar solo fondos ESG en el Portfolio Builder */
+  esgOnly: {
+    type: Boolean,
+    default: false,
+  },
+};
+
 const portfolioBuilderConfigSchema = new mongoose.Schema(
   {
     user: {
@@ -33,31 +59,12 @@ const portfolioBuilderConfigSchema = new mongoose.Schema(
       unique: true,
       index: true,
     },
-    allocation: {
-      totalAmountCalculated: { type: Number, default: 120000 },
-      totalReturn: { type: String, default: '5.73%' },
-      categories: [categoryAllocationSchema],
-    },
-    rvDistribution: [rvFundDistributionSchema],
-    /** ISINs de fondos “extra” (no principales de Cartera1) que el usuario ha añadido por categoría */
-    extraFundIsinsByCategory: {
+    ...portfolioFields,
+    savedPortfolios: [new mongoose.Schema(portfolioFields, { _id: false })],
+    /** Emparejado a mano, por id de inversión: 'none', 'cat:<categoría>' o 'fund:<ISIN>' */
+    investmentLinks: {
       type: Object,
       default: () => ({}),
-    },
-    /** ISINs que el usuario ha quitado de la vista por categoría (incluye principales) */
-    excludedFundIsinsByCategory: {
-      type: Object,
-      default: () => ({}),
-    },
-    /** Fondos añadidos manualmente (sin ISIN predefinido) por categoría, para secciones no-RV */
-    manualFundsByCategory: {
-      type: Object,
-      default: () => ({}),
-    },
-    /** Mostrar solo fondos ESG en el Portfolio Builder */
-    esgOnly: {
-      type: Boolean,
-      default: false,
     },
   },
   { timestamps: true }

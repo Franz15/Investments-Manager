@@ -54,14 +54,14 @@ import LoadingSpinner from '../components/LoadingSpinner';
 import QuickTransactionForm from '../components/QuickTransactionForm';
 import TransactionDetailModal from '../components/TransactionDetailModal';
 import { useTranslation } from '../contexts/TranslationContext';
+import { formatDecimal, numberFormat } from '../utils/format';
 
 /* ─── business context (shared by all tabs) ──────── */
 const FinancesCtx = createContext(null); // null = personal
 const useFinancesBiz = () => useContext(FinancesCtx);
 
 /* ─── helpers ─────────────────────────────────────── */
-const fmt = (n) =>
-  new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(n ?? 0);
+const fmt = (n) => numberFormat({ style: 'currency', currency: 'EUR' }).format(n ?? 0);
 
 // FEAT-39: partes por categoría de un movimiento (las del split o el movimiento entero)
 const txParts = (tx) =>
@@ -69,7 +69,7 @@ const txParts = (tx) =>
 
 const fmtCompact = (n) => {
   const abs = Math.abs(n ?? 0);
-  if (abs >= 1000) return `${((n ?? 0) / 1000).toFixed(1)}k€`;
+  if (abs >= 1000) return `${formatDecimal((n ?? 0) / 1000, 1)}k€`;
   return `${Math.round(n ?? 0)}€`;
 };
 
@@ -162,13 +162,15 @@ const ForecastModal = ({ open, forecast, categories, onSave, onClose }) => {
   );
 
   return createPortal(
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4">
+    <div className="modal-overlay p-4">
       <div className="modal-content max-w-md w-full max-h-[90dvh] overflow-y-auto">
         <div className="flex items-center justify-between mb-5">
           <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
             {forecast ? t('forecasts.editForecast') : t('forecasts.newForecast')}
           </h2>
           <button
+            aria-label={t('common.close')}
+            data-modal-close
             onClick={onClose}
             className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
           >
@@ -177,7 +179,7 @@ const ForecastModal = ({ open, forecast, categories, onSave, onClose }) => {
         </div>
         <form onSubmit={submit} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5">
+            <label className="block text-[13px] font-medium text-gray-500 mb-1.5">
               {t('forecasts.name')}
             </label>
             <input
@@ -190,7 +192,7 @@ const ForecastModal = ({ open, forecast, categories, onSave, onClose }) => {
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5">
+              <label className="block text-[13px] font-medium text-gray-500 mb-1.5">
                 {t('common.type')}
               </label>
               <select
@@ -204,7 +206,7 @@ const ForecastModal = ({ open, forecast, categories, onSave, onClose }) => {
               </select>
             </div>
             <div>
-              <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5">
+              <label className="block text-[13px] font-medium text-gray-500 mb-1.5">
                 {t('forecasts.frequency')}
               </label>
               <select
@@ -224,7 +226,7 @@ const ForecastModal = ({ open, forecast, categories, onSave, onClose }) => {
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5">
+              <label className="block text-[13px] font-medium text-gray-500 mb-1.5">
                 {t('common.amount')}
               </label>
               <input
@@ -238,7 +240,7 @@ const ForecastModal = ({ open, forecast, categories, onSave, onClose }) => {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5">
+              <label className="block text-[13px] font-medium text-gray-500 mb-1.5">
                 {t('forecasts.category')} {t('common.optional')}
               </label>
               <div className="relative">
@@ -312,7 +314,7 @@ const ForecastModal = ({ open, forecast, categories, onSave, onClose }) => {
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5">
+              <label className="block text-[13px] font-medium text-gray-500 mb-1.5">
                 {t('forecasts.startDate')}
               </label>
               <input
@@ -324,7 +326,7 @@ const ForecastModal = ({ open, forecast, categories, onSave, onClose }) => {
               />
             </div>
             <div>
-              <label className="block text-xs font-semibold text-gray-500 uppercase tracking-wide mb-1.5">
+              <label className="block text-[13px] font-medium text-gray-500 mb-1.5">
                 {t('forecasts.endDate')} {t('common.optional')}
               </label>
               <input
@@ -468,6 +470,7 @@ const TransactionsTab = memo(({ month }) => {
           />
           {search && (
             <button
+              aria-label={t('common.clear')}
               onClick={() => setSearch('')}
               className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
             >
@@ -501,14 +504,22 @@ const TransactionsTab = memo(({ month }) => {
         <div className="space-y-3">
           {grouped.map(([dateKey, txs]) => (
             <div key={dateKey}>
-              <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide px-1 mb-1.5 capitalize">
+              <p className="text-[13px] font-medium text-gray-400 px-1 mb-1.5 capitalize">
                 {format(parseISO(dateKey), 'EEEE d MMMM', { locale: es })}
               </p>
               <div className="card p-0 overflow-hidden">
                 {txs.map((tx, idx) => (
                   <div
                     key={tx._id}
+                    role="button"
+                    tabIndex={0}
                     onClick={() => setSelected(tx)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setSelected(tx);
+                      }
+                    }}
                     className={`flex items-center gap-3 px-4 py-3 cursor-pointer hover:bg-gray-50/60 dark:hover:bg-gray-800/30 transition-colors ${idx < txs.length - 1 ? 'border-b border-gray-50 dark:border-gray-800/50' : ''}`}
                   >
                     <TypeIcon type={tx.type} />
@@ -698,23 +709,21 @@ const ReportsTab = memo(() => {
     <div className="space-y-4">
       {/* Period selector */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="grid grid-cols-3 gap-4 flex-1 max-w-sm">
-          <div className="card text-center py-2">
-            <p className="text-xs text-gray-400 uppercase tracking-wide">{t('reports.income')}</p>
-            <p className="text-base font-bold text-green-600 dark:text-green-400 tabular-nums">
+        <div className="grid grid-cols-3 gap-2 sm:gap-3 w-full lg:w-auto">
+          <div className="card text-center px-2 sm:px-5 py-2">
+            <p className="text-[13px] text-gray-400">{t('reports.income')}</p>
+            <p className="text-sm sm:text-base font-bold text-green-600 dark:text-green-400 tabular-nums whitespace-nowrap">
               {fmt(totalIncome)}
             </p>
           </div>
-          <div className="card text-center py-2">
-            <p className="text-xs text-gray-400 uppercase tracking-wide">{t('reports.expenses')}</p>
-            <p className="text-base font-bold text-red-600 dark:text-red-400 tabular-nums">
+          <div className="card text-center px-2 sm:px-5 py-2">
+            <p className="text-[13px] text-gray-400">{t('reports.expenses')}</p>
+            <p className="text-sm sm:text-base font-bold text-red-600 dark:text-red-400 tabular-nums whitespace-nowrap">
               {fmt(totalExpenses)}
             </p>
           </div>
-          <div className="card text-center py-2">
-            <p className="text-xs text-gray-400 uppercase tracking-wide">
-              {t('reports.savingsRate')}
-            </p>
+          <div className="card text-center px-2 sm:px-5 py-2">
+            <p className="text-[13px] text-gray-400">{t('reports.savingsRate')}</p>
             <p
               className={`text-base font-bold tabular-nums ${avgSavings >= 20 ? 'text-green-600 dark:text-green-400' : 'text-amber-600 dark:text-amber-400'}`}
             >
@@ -742,7 +751,7 @@ const ReportsTab = memo(() => {
           <div className="flex items-center gap-2 text-sm w-full sm:w-auto">
             <input
               type="date"
-              className="input-field py-1.5 text-sm flex-1 min-w-0 sm:flex-none"
+              className="input-field py-1.5 text-sm flex-1 min-w-0 sm:flex-none sm:w-40"
               value={customFrom}
               onChange={(e) => {
                 setCustomFrom(e.target.value);
@@ -753,7 +762,7 @@ const ReportsTab = memo(() => {
             <span className="text-gray-400">→</span>
             <input
               type="date"
-              className="input-field py-1.5 text-sm flex-1 min-w-0 sm:flex-none"
+              className="input-field py-1.5 text-sm flex-1 min-w-0 sm:flex-none sm:w-40"
               value={customTo}
               onChange={(e) => {
                 setCustomTo(e.target.value);
@@ -768,7 +777,7 @@ const ReportsTab = memo(() => {
 
       {/* Bar chart */}
       <div className="card">
-        <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-4">
+        <h3 className="text-[13px] font-medium text-gray-400 mb-4">
           {t('reports.incomeVsExpenses')}
         </h3>
         {periodData.length === 0 ? (
@@ -814,7 +823,7 @@ const ReportsTab = memo(() => {
       {/* Pie + savings rate */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div className="card">
-          <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-4">
+          <h3 className="text-[13px] font-medium text-gray-400 mb-4">
             {t('reports.spendingByCategory')}
           </h3>
           {catData.length === 0 ? (
@@ -862,7 +871,7 @@ const ReportsTab = memo(() => {
         </div>
 
         <div className="card">
-          <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-4">
+          <h3 className="text-[13px] font-medium text-gray-400 mb-4">
             {t('reports.savingsEvolution')}
           </h3>
           {periodData.length === 0 ? (
@@ -871,12 +880,6 @@ const ReportsTab = memo(() => {
             <div style={{ height: 130 }}>
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={periodData}>
-                  <defs>
-                    <linearGradient id="sg" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="var(--user-color-600)" stopOpacity={0.2} />
-                      <stop offset="95%" stopColor="var(--user-color-600)" stopOpacity={0} />
-                    </linearGradient>
-                  </defs>
                   <CartesianGrid strokeDasharray="3 3" stroke="rgba(0,0,0,0.06)" vertical={false} />
                   <XAxis
                     dataKey="label"
@@ -905,7 +908,8 @@ const ReportsTab = memo(() => {
                     dataKey="savingsRate"
                     stroke="var(--user-color-600)"
                     strokeWidth={2}
-                    fill="url(#sg)"
+                    fill="var(--user-color-500)"
+                    fillOpacity={0.1}
                     dot={{ r: 3, fill: 'var(--user-color-600)' }}
                   />
                 </AreaChart>
@@ -930,9 +934,7 @@ const ReportsTab = memo(() => {
       {/* Tag pie chart — only shown if there is tagged data */}
       {tagData.length > 0 && (
         <div className="card">
-          <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-4">
-            Gasto total por tag
-          </h3>
+          <h3 className="text-[13px] font-medium text-gray-400 mb-4">Gasto total por tag</h3>
           <div className="flex gap-6 items-center">
             <div style={{ width: 140, height: 140, flexShrink: 0 }}>
               <ResponsiveContainer width="100%" height="100%">
@@ -1171,14 +1173,16 @@ const ForecastBudgetView = ({ month, triggerAdd, onAddDone }) => {
           </p>
           <p className="text-xs text-gray-400">{Math.round(pct)}%</p>
         </div>
-        <div className="col-span-2 sm:col-span-1 flex items-center justify-end gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+        <div className="col-span-2 sm:col-span-1 flex items-center justify-end gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus-within:!opacity-100 transition-opacity">
           <button
+            aria-label={t('common.edit')}
             onClick={() => setModal({ open: true, forecast: f })}
             className="p-1 rounded text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition-colors"
           >
             <Edit className="h-3.5 w-3.5" />
           </button>
           <button
+            aria-label={t('common.delete')}
             onClick={() => handleDelete(f._id)}
             className="p-1 rounded text-gray-400 hover:text-red-600 transition-colors"
           >
@@ -1219,8 +1223,11 @@ const ForecastBudgetView = ({ month, triggerAdd, onAddDone }) => {
             warn: unassigned < -0.005,
           },
         ].map(({ label, planned, actual, accent, warn }) => (
-          <div key={label} className="card py-3 border-l-[3px]" style={{ borderLeftColor: accent }}>
-            <p className="text-xs font-medium text-gray-500 dark:text-gray-400 mb-0.5">{label}</p>
+          <div key={label} className="card py-3">
+            <p className="flex items-center gap-1.5 text-sm text-gray-600 dark:text-gray-400 mb-0.5">
+              <span className="w-2 h-2 rounded-sm" style={{ backgroundColor: accent }} />
+              {label}
+            </p>
             <p
               className={`text-xl font-semibold tabular-nums ${warn ? 'text-red-600 dark:text-red-400' : 'text-gray-900 dark:text-gray-100'}`}
             >
@@ -1251,7 +1258,7 @@ const ForecastBudgetView = ({ month, triggerAdd, onAddDone }) => {
           <div className="hidden sm:grid sm:grid-cols-[1fr_110px_110px_110px_90px_52px] gap-x-3 px-5 py-2.5 border-b border-gray-100 dark:border-gray-800 bg-gray-50 dark:bg-gray-900/40">
             {[
               t('forecasts.title'),
-              `${t('budgets.budgeted')}/${t('finances.perMonth')}`,
+              `${t('budgets.budgeted')}${t('finances.perMonth')}`,
               t('forecasts.actual'),
               t('forecasts.difference'),
               t('budgets.usage'),
@@ -1259,7 +1266,7 @@ const ForecastBudgetView = ({ month, triggerAdd, onAddDone }) => {
             ].map((h, i) => (
               <span
                 key={i}
-                className={`text-xs font-semibold text-gray-400 uppercase tracking-wide ${i > 0 ? 'text-right' : ''}`}
+                className={`text-[13px] font-medium text-gray-400 ${i > 0 ? 'text-right' : ''}`}
               >
                 {h}
               </span>
@@ -1272,7 +1279,7 @@ const ForecastBudgetView = ({ month, triggerAdd, onAddDone }) => {
               <div className="flex items-center justify-between px-5 py-2 bg-gray-50 dark:bg-gray-900/40 border-b border-gray-100 dark:border-gray-800">
                 <div className="flex items-center gap-2">
                   <TrendingUp className="h-3.5 w-3.5" style={{ color: TYPE_COLOR.income }} />
-                  <span className="text-xs font-semibold text-gray-600 dark:text-gray-300 uppercase tracking-wide">
+                  <span className="text-[13px] font-medium text-gray-600 dark:text-gray-300">
                     {t('forecasts.types.income')}
                   </span>
                 </div>
@@ -1292,7 +1299,7 @@ const ForecastBudgetView = ({ month, triggerAdd, onAddDone }) => {
               <div className="flex items-center justify-between px-5 py-2 bg-gray-50 dark:bg-gray-900/40 border-b border-gray-100 dark:border-gray-800">
                 <div className="flex items-center gap-2">
                   <TrendingDown className="h-3.5 w-3.5" style={{ color: TYPE_COLOR.expense }} />
-                  <span className="text-xs font-semibold text-gray-600 dark:text-gray-300 uppercase tracking-wide">
+                  <span className="text-[13px] font-medium text-gray-600 dark:text-gray-300">
                     {t('forecasts.types.expense')}
                   </span>
                 </div>
@@ -1312,7 +1319,7 @@ const ForecastBudgetView = ({ month, triggerAdd, onAddDone }) => {
               <div className="flex items-center justify-between px-5 py-2 bg-gray-50 dark:bg-gray-900/40 border-b border-gray-100 dark:border-gray-800">
                 <div className="flex items-center gap-2">
                   <PiggyBank className="h-3.5 w-3.5" style={{ color: TYPE_COLOR.saving }} />
-                  <span className="text-xs font-semibold text-gray-600 dark:text-gray-300 uppercase tracking-wide">
+                  <span className="text-[13px] font-medium text-gray-600 dark:text-gray-300">
                     {t('forecasts.types.saving')}
                   </span>
                 </div>
@@ -1330,7 +1337,7 @@ const ForecastBudgetView = ({ month, triggerAdd, onAddDone }) => {
           {unforecasted.length > 0 && (
             <>
               <div className="px-5 py-2 bg-gray-50 dark:bg-gray-900/30 border-t border-b border-gray-100 dark:border-gray-800">
-                <span className="text-xs font-semibold text-gray-400 uppercase tracking-wide">
+                <span className="text-[13px] font-medium text-gray-400">
                   {t('budgets.unbudgeted')}
                 </span>
               </div>
@@ -1467,9 +1474,7 @@ const OverviewTab = memo(() => {
           },
         ].map(({ label, val, cls, prefix, custom }) => (
           <div key={label} className="card py-3">
-            <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-0.5">
-              {label}
-            </p>
+            <p className="text-[13px] font-medium text-gray-400 mb-0.5">{label}</p>
             <p className={`text-lg font-bold tabular-nums ${cls}`}>
               {custom ?? `${prefix}${fmt(val)}`}
             </p>
@@ -1480,8 +1485,8 @@ const OverviewTab = memo(() => {
       {/* Forecasts projection */}
       {forecasts.length > 0 && (
         <div className="card">
-          <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">
-            {t('finances.overviewTitle')} — previsión recurrente
+          <h3 className="text-[13px] font-medium text-gray-400 mb-3">
+            {t('finances.overviewTitle')}: previsión recurrente
           </h3>
           <div className="grid grid-cols-3 gap-4">
             <div>
@@ -1510,11 +1515,11 @@ const OverviewTab = memo(() => {
 
       {/* Upcoming expiring forecasts */}
       <div className="card">
-        <h3 className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-3">
+        <h3 className="text-[13px] font-medium text-gray-400 mb-3">
           {t('finances.upcomingForecasts')}
         </h3>
         {upcomingForecasts.length === 0 ? (
-          <p className="text-sm text-gray-400">{t('forecasts.noForecasts')}</p>
+          <p className="text-sm text-gray-400">{t('finances.noUpcomingForecasts')}</p>
         ) : (
           <div className="space-y-2">
             {upcomingForecasts.map((f) => {
@@ -1530,7 +1535,7 @@ const OverviewTab = memo(() => {
                     </p>
                   </div>
                   <span
-                    className={`text-xs font-semibold px-2 py-0.5 rounded-full flex-shrink-0 ${days <= 7 ? 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' : 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400'}`}
+                    className={`text-xs font-semibold px-2 py-0.5 rounded flex-shrink-0 ${days <= 7 ? 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400' : 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400'}`}
                   >
                     {days === 0 ? t('finances.expired') : `${days}d`}
                   </span>
@@ -1957,7 +1962,7 @@ const CategoriesTab = memo(() => {
                 setForm({ ...form, ...updates });
               }}
             >
-              <option value="">— ninguna (nivel raíz)</option>
+              <option value="">Ninguna (nivel raíz)</option>
               {orderedParentOptions.map(({ cat, prefix }) => (
                 <option key={cat._id} value={cat._id}>
                   {prefix}
@@ -2031,7 +2036,7 @@ const CategoriesTab = memo(() => {
               {depthLabel[depth]}
             </span>
           )}
-          <div className="flex gap-1 flex-shrink-0 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+          <div className="flex gap-1 flex-shrink-0 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus-within:!opacity-100 transition-opacity">
             <button
               onClick={() =>
                 setForm({
@@ -2079,7 +2084,7 @@ const CategoriesTab = memo(() => {
     return (
       <div className="card">
         <div className="flex items-center justify-between mb-3">
-          <h3 className={`text-sm font-semibold uppercase tracking-wide ${colorClass}`}>{label}</h3>
+          <h3 className={`text-sm font-semibold ${colorClass}`}>{label}</h3>
           <span className="text-xs text-gray-400">
             {categories.filter((c) => c.type === type).length} categorías
           </span>
@@ -2115,27 +2120,20 @@ const CategoriesTab = memo(() => {
             className="btn-secondary text-sm flex flex-shrink-0 items-center gap-1.5"
             title="Carga un set estándar de categorías de finanzas personales"
           >
-            {loadingDef ? (
-              '...'
-            ) : (
-              <>
-                <span>⚡</span>
-                <span className="hidden sm:inline">Categorías por defecto</span>
-              </>
-            )}
+            {loadingDef ? '...' : <>Categorías por defecto</>}
           </button>
           <button
             onClick={handleImport}
             disabled={importing}
             className="btn-secondary text-sm flex flex-shrink-0 items-center gap-1.5"
-            title="Crea categorías a partir de las que ya usas en tus transacciones"
+            title="Crea categorías a partir de las que ya usas en tus movimientos"
           >
             {importing ? (
               '...'
             ) : (
               <>
                 <span>↓</span>
-                <span className="hidden sm:inline">Importar de transacciones</span>
+                <span className="hidden sm:inline">Importar de movimientos</span>
               </>
             )}
           </button>
@@ -2195,10 +2193,17 @@ export const FinancesTabsView = ({ businessId = null }) => {
               <button
                 key={key}
                 onClick={() => setTab(key)}
+                aria-label={label ?? t(labelKey)}
+                aria-pressed={tab === key}
                 className={`flex flex-1 sm:flex-none justify-center items-center gap-1.5 px-3 py-2 sm:py-1.5 rounded text-sm font-medium transition-all ${tab === key ? 'bg-white dark:bg-gray-700 text-gray-900 dark:text-gray-100 shadow-sm' : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'}`}
               >
-                <Icon className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">{label ?? t(labelKey)}</span>
+                <Icon
+                  className="h-3.5 w-3.5"
+                  style={tab === key ? { color: 'var(--user-color-600)' } : undefined}
+                />
+                <span className={tab === key ? 'inline' : 'hidden sm:inline'}>
+                  {label ?? t(labelKey)}
+                </span>
               </button>
             ))}
           </div>
@@ -2208,6 +2213,7 @@ export const FinancesTabsView = ({ businessId = null }) => {
             {showMonthNav && (
               <div className="flex items-center gap-1">
                 <button
+                  aria-label={t('common.previous')}
                   onClick={() => setMonth(subMonths(month, 1))}
                   className="p-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-500 transition-colors"
                 >
@@ -2217,6 +2223,7 @@ export const FinancesTabsView = ({ businessId = null }) => {
                   {format(month, 'MMMM yyyy', { locale: es })}
                 </span>
                 <button
+                  aria-label={t('common.next')}
                   onClick={() => setMonth(addMonths(month, 1))}
                   className="p-1.5 rounded hover:bg-gray-100 dark:hover:bg-gray-800 text-gray-500 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
                   disabled={isCurrentMonth && tab !== 'forecasts'}
@@ -2230,6 +2237,7 @@ export const FinancesTabsView = ({ businessId = null }) => {
             {canAdd && (
               <button
                 onClick={() => setShowAdd(true)}
+                aria-label={addLabels[tab]}
                 className="btn-primary flex items-center gap-1.5 text-sm"
               >
                 <Plus className="h-4 w-4" />
@@ -2262,7 +2270,17 @@ export const FinancesTabsView = ({ businessId = null }) => {
   );
 };
 
-const Finances = () => <FinancesTabsView businessId={null} />;
+const Finances = () => {
+  const { t } = useTranslation();
+  return (
+    <div className="space-y-6">
+      <h1 className="text-2xl font-semibold text-gray-900 dark:text-gray-100">
+        {t('finances.title')}
+      </h1>
+      <FinancesTabsView businessId={null} />
+    </div>
+  );
+};
 const TransactionsTabWithAdd = ({ month, triggerAdd, onAddDone }) => {
   const [showAdd, setShowAdd] = useState(false);
   const biz = useFinancesBiz();
@@ -2303,7 +2321,7 @@ const TransactionsTabWithAdd = ({ month, triggerAdd, onAddDone }) => {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `transacciones_${format(month, 'yyyy-MM')}.csv`;
+    a.download = `movimientos_${format(month, 'yyyy-MM')}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -2421,6 +2439,7 @@ const TransactionsTabWithAdd = ({ month, triggerAdd, onAddDone }) => {
           />
           {search && (
             <button
+              aria-label={t('common.clear')}
               onClick={() => setSearch('')}
               className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
             >
@@ -2461,14 +2480,22 @@ const TransactionsTabWithAdd = ({ month, triggerAdd, onAddDone }) => {
         <div className="space-y-3">
           {grouped.map(([dateKey, txs]) => (
             <div key={dateKey}>
-              <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide px-1 mb-1.5 capitalize">
+              <p className="text-[13px] font-medium text-gray-400 px-1 mb-1.5 capitalize">
                 {format(parseISO(dateKey), 'EEEE d MMMM', { locale: es })}
               </p>
               <div className="card p-0 overflow-hidden">
                 {txs.map((tx, idx) => (
                   <div
                     key={tx._id}
+                    role="button"
+                    tabIndex={0}
                     onClick={() => setSelected(tx)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setSelected(tx);
+                      }
+                    }}
                     className={`flex items-center gap-3 px-4 py-3 cursor-pointer hover:bg-gray-50/60 dark:hover:bg-gray-800/30 transition-colors ${idx < txs.length - 1 ? 'border-b border-gray-50 dark:border-gray-800/50' : ''}`}
                   >
                     {tx.type === 'income' ? (

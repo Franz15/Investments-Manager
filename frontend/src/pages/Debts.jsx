@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
   Plus,
-  AlertCircle,
   Edit,
   Trash2,
   CreditCard,
@@ -23,6 +22,7 @@ import {
 import api from '../services/api';
 import LoadingSpinner from '../components/LoadingSpinner';
 import { useTranslation } from '../contexts/TranslationContext';
+import { numberFormat, formatDecimal } from '../utils/format';
 
 const Debts = () => {
   const { t } = useTranslation();
@@ -209,6 +209,8 @@ const Debts = () => {
       setPaymentData({
         amount: 0,
         date: new Date().toISOString().split('T')[0],
+        paymentType: 'scheduled',
+        earlyRepaymentMode: 'reduce_payment',
       });
     } catch (error) {}
   };
@@ -303,14 +305,14 @@ const Debts = () => {
   };
 
   const fmt = (amount, currency = 'EUR') =>
-    new Intl.NumberFormat('es-ES', { style: 'currency', currency }).format(amount);
+    numberFormat({ style: 'currency', currency }).format(amount);
 
   const getTypeIcon = (type) => {
     switch (type) {
       case 'mortgage':
         return <Home className="h-5 w-5 text-slate-500 dark:text-slate-400" />;
       case 'car_loan':
-        return <Car className="h-5 w-5 text-blue-500 dark:text-blue-400" />;
+        return <Car className="h-5 w-5 text-gray-500 dark:text-gray-400" />;
       case 'student_loan':
         return <GraduationCap className="h-5 w-5 text-violet-500 dark:text-violet-400" />;
       case 'credit_card':
@@ -339,7 +341,7 @@ const Debts = () => {
     const statuses = {
       active: 'Activa',
       paid: 'Pagada',
-      default: 'En Mora',
+      default: 'En mora',
     };
     return statuses[status] || status;
   };
@@ -347,7 +349,7 @@ const Debts = () => {
   const getStatusColor = (status) => {
     switch (status) {
       case 'active':
-        return 'bg-yellow-100 dark:bg-yellow-900 text-yellow-800 dark:text-yellow-200';
+        return 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300';
       case 'paid':
         return 'bg-green-100 dark:bg-green-900 text-green-800 dark:text-green-200';
       case 'default':
@@ -369,10 +371,9 @@ const Debts = () => {
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:justify-between sm:items-center">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900 dark:text-gray-100">
+          <h1 className="text-2xl font-semibold text-gray-900 dark:text-gray-100">
             {t('debts.title')}
           </h1>
-          <p className="text-gray-600 dark:text-gray-400 mt-1">{t('debts.subtitle')}</p>
         </div>
         <button
           onClick={() => {
@@ -387,43 +388,27 @@ const Debts = () => {
       </div>
 
       {/* Resumen */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div className="card" style={{ borderLeft: '3px solid #dc2626' }}>
-          <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-widest text-gray-400 dark:text-gray-500 mb-3">
-            <AlertCircle className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} />
-            {t('debts.totalDebt')}
-          </p>
-          <p className="text-2xl font-bold tabular-nums leading-none text-red-600 dark:text-red-400">
-            {new Intl.NumberFormat('es-ES', {
-              style: 'currency',
-              currency: 'EUR',
-            }).format(totalDebt)}
-          </p>
-        </div>
-
-        <div className="card" style={{ borderLeft: '3px solid #6366f1' }}>
-          <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-widest text-gray-400 dark:text-gray-500 mb-3">
-            <CreditCard className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} />
-            {t('debts.monthlyPayments')}
-          </p>
-          <p className="text-2xl font-bold tabular-nums leading-none text-gray-900 dark:text-gray-100">
-            {new Intl.NumberFormat('es-ES', {
-              style: 'currency',
-              currency: 'EUR',
-            }).format(totalMonthlyPayments)}
-          </p>
-        </div>
-
-        <div className="card" style={{ borderLeft: '3px solid #8b5cf6' }}>
-          <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-widest text-gray-400 dark:text-gray-500 mb-3">
-            <FileText className="h-3.5 w-3.5 shrink-0" strokeWidth={1.5} />
-            {t('debts.activeDebts')}
-          </p>
-          <p className="text-2xl font-bold tabular-nums leading-none text-gray-900 dark:text-gray-100">
-            {activeDebts.length}
-          </p>
-        </div>
-      </div>
+      <dl className="card grid grid-cols-1 sm:grid-cols-3 gap-4 tabular-nums">
+        {[
+          [
+            t('debts.totalDebt'),
+            numberFormat({ style: 'currency', currency: 'EUR' }).format(totalDebt),
+            totalDebt > 0 && 'text-red-600 dark:text-red-400',
+          ],
+          [
+            t('debts.monthlyPayments'),
+            numberFormat({ style: 'currency', currency: 'EUR' }).format(totalMonthlyPayments),
+          ],
+          [t('debts.activeDebts'), activeDebts.length],
+        ].map(([label, value, color]) => (
+          <div key={label}>
+            <dt className="text-sm text-gray-600 dark:text-gray-400 mb-1">{label}</dt>
+            <dd className={`text-2xl font-semibold ${color || 'text-gray-900 dark:text-gray-100'}`}>
+              {value}
+            </dd>
+          </div>
+        ))}
+      </dl>
 
       {/* Lista de deudas */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -447,14 +432,14 @@ const Debts = () => {
                 </div>
                 <div className="flex flex-col items-end gap-1">
                   <span
-                    className={`px-2 py-1 rounded-full text-xs font-medium ${getStatusColor(debt.status)}`}
+                    className={`px-2 py-1 rounded text-xs font-medium ${getStatusColor(debt.status)}`}
                   >
                     {getStatusLabel(debt.status)}
                   </span>
                   {debt.isGoodDebt && (
                     <span
                       title={t('debts.goodDebt')}
-                      className="p-1 rounded-full bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-400"
+                      className="p-1 rounded-full bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400"
                     >
                       <ShieldCheck className="h-3.5 w-3.5" />
                     </span>
@@ -468,7 +453,7 @@ const Debts = () => {
                     {t('debts.totalAmountLabel')}
                   </span>
                   <span className="text-sm font-medium text-gray-900 dark:text-gray-100">
-                    {new Intl.NumberFormat('es-ES', {
+                    {numberFormat({
                       style: 'currency',
                       currency: debt.currency,
                     }).format(debt.totalAmount)}
@@ -478,8 +463,10 @@ const Debts = () => {
                   <span className="text-sm text-gray-600 dark:text-gray-400">
                     {t('debts.remainingLabel')}
                   </span>
-                  <span className="text-sm font-bold text-red-600 dark:text-red-400">
-                    {new Intl.NumberFormat('es-ES', {
+                  <span
+                    className={`text-sm font-bold ${debt.isGoodDebt ? 'text-blue-600 dark:text-blue-400' : 'text-red-600 dark:text-red-400'}`}
+                  >
+                    {numberFormat({
                       style: 'currency',
                       currency: debt.currency,
                     }).format(debt.remainingAmount)}
@@ -491,7 +478,7 @@ const Debts = () => {
                       {t('debts.monthlyPaymentLabel')}
                     </span>
                     <span className="text-sm font-medium text-gray-900 dark:text-gray-100">
-                      {new Intl.NumberFormat('es-ES', {
+                      {numberFormat({
                         style: 'currency',
                         currency: debt.currency,
                       }).format(debt.monthlyPayment)}
@@ -504,7 +491,7 @@ const Debts = () => {
                       {t('debts.interestRateLabel')}
                     </span>
                     <span className="text-sm font-medium text-gray-900 dark:text-gray-100">
-                      {debt.interestRate}%
+                      {numberFormat({ maximumFractionDigits: 3 }).format(debt.interestRate)}%
                     </span>
                   </div>
                 )}
@@ -559,7 +546,7 @@ const Debts = () => {
                 <div className="pt-2">
                   <div className="flex justify-between text-xs text-gray-600 dark:text-gray-400 mb-1">
                     <span>Progreso de pago</span>
-                    <span>{paidPercentage.toFixed(1)}%</span>
+                    <span>{formatDecimal(paidPercentage, 1)}%</span>
                   </div>
                   <div className="w-full bg-gray-200 dark:bg-gray-700 rounded-full h-2">
                     <div
@@ -614,7 +601,7 @@ const Debts = () => {
                                   : 'text-emerald-600'
                             }
                           >
-                            {ltv.toFixed(1)}%
+                            {formatDecimal(ltv, 1)}%
                           </span>
                         </div>
                         <div className="w-full bg-gray-100 dark:bg-gray-700 rounded-full h-1.5">
@@ -707,6 +694,8 @@ const Debts = () => {
                       setPaymentData({
                         amount: debt.monthlyPayment || 0,
                         date: new Date().toISOString().split('T')[0],
+                        paymentType: 'scheduled',
+                        earlyRepaymentMode: 'reduce_payment',
                       });
                       setShowPaymentModal(true);
                     }}
@@ -723,8 +712,9 @@ const Debts = () => {
                   {t('common.edit')}
                 </button>
                 <button
+                  aria-label={t('common.delete')}
                   onClick={() => handleDelete(debt._id)}
-                  className="px-4 py-2 bg-red-100 dark:bg-red-900 text-red-700 dark:text-red-300 rounded-lg hover:bg-red-200 dark:hover:bg-red-800 transition-colors"
+                  className="btn-icon btn-icon-danger"
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>
@@ -743,7 +733,7 @@ const Debts = () => {
       {/* Modal para crear/editar deuda */}
       {showModal &&
         createPortal(
-          <div className="fixed inset-0 bg-black bg-opacity-50 dark:bg-opacity-70 flex items-center justify-center z-50 p-4">
+          <div className="modal-overlay p-4">
             <div className="modal-content max-w-2xl w-full">
               <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100 mb-4">
                 {editingDebt ? t('debts.editDebt') : t('debts.newDebt')}
@@ -1113,10 +1103,10 @@ const Debts = () => {
                           <span>
                             LTV:{' '}
                             <span className="font-medium">
-                              {(
-                                (formData.remainingAmount / parseFloat(formData.assetValue)) *
-                                100
-                              ).toFixed(1)}
+                              {formatDecimal(
+                                (formData.remainingAmount / parseFloat(formData.assetValue)) * 100,
+                                1
+                              )}
                               %
                             </span>
                           </span>
@@ -1158,7 +1148,7 @@ const Debts = () => {
                               ) : null}
                             </span>
                             <span className="ml-auto text-xs text-gray-500">
-                              {new Intl.NumberFormat('es-ES', {
+                              {numberFormat({
                                 style: 'currency',
                                 currency: inv.currency || 'EUR',
                               }).format((inv.currentPrice || 0) * (inv.quantity || 0))}
@@ -1192,6 +1182,7 @@ const Debts = () => {
                   </button>
                   <button
                     type="button"
+                    data-modal-close
                     onClick={() => {
                       setShowModal(false);
                       resetForm();
@@ -1211,7 +1202,7 @@ const Debts = () => {
       {showPaymentModal &&
         selectedDebtForPayment &&
         createPortal(
-          <div className="fixed inset-0 bg-black bg-opacity-50 dark:bg-opacity-70 flex items-center justify-center z-50 p-4">
+          <div className="modal-overlay p-4">
             <div className="modal-content max-w-md w-full">
               <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100 mb-1">
                 {t('quickTransaction.manualAdjustment')}
@@ -1242,12 +1233,12 @@ const Debts = () => {
                         }}
                         className={`py-2 px-3 rounded-lg text-xs font-medium border transition-colors ${
                           paymentData.paymentType === pt
-                            ? 'border-transparent text-white'
+                            ? 'border-[var(--user-color-500)] text-gray-900 dark:text-gray-100'
                             : 'border-gray-200 dark:border-gray-600 text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700'
                         }`}
                         style={
                           paymentData.paymentType === pt
-                            ? { backgroundColor: 'var(--user-color-600)' }
+                            ? { backgroundColor: 'rgba(var(--user-color-600-rgb), 0.12)' }
                             : {}
                         }
                       >
@@ -1301,12 +1292,12 @@ const Debts = () => {
                           }
                           className={`py-2 px-3 rounded-lg text-xs font-medium border transition-colors ${
                             paymentData.earlyRepaymentMode === mode
-                              ? 'border-transparent text-white'
+                              ? 'border-[var(--user-color-500)] text-gray-900 dark:text-gray-100'
                               : 'border-gray-200 dark:border-gray-600 text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700'
                           }`}
                           style={
                             paymentData.earlyRepaymentMode === mode
-                              ? { backgroundColor: 'var(--user-color-600)' }
+                              ? { backgroundColor: 'rgba(var(--user-color-600-rgb), 0.12)' }
                               : {}
                           }
                         >
@@ -1356,6 +1347,7 @@ const Debts = () => {
                   </button>
                   <button
                     type="button"
+                    data-modal-close
                     onClick={() => {
                       setShowPaymentModal(false);
                       setSelectedDebtForPayment(null);

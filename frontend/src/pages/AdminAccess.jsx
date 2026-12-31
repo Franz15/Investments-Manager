@@ -3,6 +3,7 @@ import { ShieldCheck, Loader2, Lock, Clock, Trash2 } from 'lucide-react';
 import api from '../services/api';
 import { useTranslation } from '../contexts/TranslationContext';
 import { useUser } from '../contexts/UserContext';
+import ToggleChip from '../components/ToggleChip';
 
 /**
  * Formatea una fecha como tiempo relativo (ej: "hace 2 horas", "hace 3 días")
@@ -56,6 +57,29 @@ const Toggle = ({ on, disabled, onClick }) => (
   />
 );
 
+const EMPTY_USER = { id: '', name: '', password: '', modules: ['conga'] };
+const MODULE_LABELS = { finances: 'adminAccess.moduleFinances', conga: 'adminAccess.moduleConga' };
+
+const withModule = (modules, name, on) =>
+  on ? [...new Set([...modules, name])] : modules.filter((m) => m !== name);
+
+const ModuleChips = ({ modules, disabled, onChange }) => {
+  const { t } = useTranslation();
+  return (
+    <div className="flex flex-wrap gap-2">
+      {Object.entries(MODULE_LABELS).map(([name, label]) => (
+        <ToggleChip
+          key={name}
+          label={t(label)}
+          checked={modules.includes(name)}
+          disabled={disabled}
+          onChange={(on) => onChange(withModule(modules, name, on))}
+        />
+      ))}
+    </div>
+  );
+};
+
 const AdminAccess = () => {
   const { t } = useTranslation();
   const { currentUser } = useUser();
@@ -82,6 +106,39 @@ const AdminAccess = () => {
       })
       .finally(() => setLoading(false));
   }, []);
+
+  const [newUser, setNewUser] = useState(EMPTY_USER);
+  const [creating, setCreating] = useState(false);
+
+  const handleModules = async (user, modules) => {
+    setSavingUserId(user.id);
+    setError(null);
+    try {
+      const res = await api.patch(`/users/${user.id}/permissions`, { permissions: { modules } });
+      setUsers((prev) => prev.map((u) => (u.id === res.data.id ? { ...u, ...res.data } : u)));
+    } catch (err) {
+      setError(
+        err.response?.data?.message || 'No se han podido actualizar los permisos del usuario.'
+      );
+    } finally {
+      setSavingUserId(null);
+    }
+  };
+
+  const handleCreateUser = async (e) => {
+    e.preventDefault();
+    setCreating(true);
+    setError(null);
+    try {
+      const res = await api.post('/users', newUser);
+      setUsers((prev) => [...prev, res.data]);
+      setNewUser(EMPTY_USER);
+    } catch (err) {
+      setError(err.response?.data?.message || t('adminAccess.newUserError'));
+    } finally {
+      setCreating(false);
+    }
+  };
 
   const handleTogglePortfolioBuilder = async (user) => {
     const newValue = !user.permissions?.portfolioBuilder;
@@ -266,15 +323,9 @@ const AdminAccess = () => {
       <div className="max-w-4xl mx-auto space-y-6">
         <div className="flex items-center gap-3">
           <ShieldCheck className="w-6 h-6 shrink-0 text-amber-600 dark:text-amber-400" />
-          <div>
-            <h1 className="text-xl font-semibold text-gray-900 dark:text-gray-100">
-              {t('adminAccess.title') || 'Gestión de accesos'}
-            </h1>
-            <p className="text-sm text-gray-500 dark:text-gray-400">
-              {t('adminAccess.subtitle') ||
-                'Activa o desactiva el acceso a las distintas partes de la aplicación para cada usuario.'}
-            </p>
-          </div>
+          <h1 className="text-xl font-semibold text-gray-900 dark:text-gray-100">
+            {t('adminAccess.title') || 'Accesos'}
+          </h1>
         </div>
 
         {error && (
@@ -292,25 +343,25 @@ const AdminAccess = () => {
         <div className="rounded-2xl border border-gray-200 bg-white shadow-sm dark:border-[#27272a] dark:bg-[#18181b] overflow-hidden">
           {/* Cabecera de columnas — visible en desktop */}
           <div className="hidden md:grid grid-cols-[1fr_100px_80px_80px_110px_110px_70px] gap-x-2 px-5 py-2.5 border-b border-gray-100 dark:border-[#27272a] bg-gray-50 dark:bg-gray-900/40 items-center">
-            <span className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+            <span className="text-[13px] font-medium text-gray-500 dark:text-gray-400">
               {t('adminAccess.usersHeader') || 'Usuario'}
             </span>
-            <span className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400 text-center">
-              {t('adminAccess.portfolioBuilderLabel') || 'Portfolio'}
+            <span className="text-[13px] font-medium text-gray-500 dark:text-gray-400 text-center">
+              {t('adminAccess.portfolioBuilderLabel') || 'Carteras'}
             </span>
-            <span className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400 text-center">
-              {t('adminAccess.financesLabel') || 'Finanzas'}
+            <span className="text-[13px] font-medium text-gray-500 dark:text-gray-400 text-center">
+              {t('adminAccess.financesLabel') || 'Movimientos'}
             </span>
-            <span className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400 text-center">
+            <span className="text-[13px] font-medium text-gray-500 dark:text-gray-400 text-center">
               {t('adminAccess.businessesLabel') || 'Negocios'}
             </span>
-            <span className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400 text-center">
+            <span className="text-[13px] font-medium text-gray-500 dark:text-gray-400 text-center">
               {t('adminAccess.canChangePasswordLabel') || 'Cambio pwd'}
             </span>
-            <span className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400 text-center">
+            <span className="text-[13px] font-medium text-gray-500 dark:text-gray-400 text-center">
               {t('adminAccess.resetPasswordLabel') || 'Resetear'}
             </span>
-            <span className="text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400 text-center">
+            <span className="text-[13px] font-medium text-gray-500 dark:text-gray-400 text-center">
               {t('adminAccess.deleteLabel') || 'Eliminar'}
             </span>
           </div>
@@ -341,27 +392,36 @@ const AdminAccess = () => {
                         </span>
                       </div>
                       <div className="mt-1.5 flex flex-wrap gap-1.5">
-                        <span className="px-2 py-0.5 rounded-full text-xs bg-gray-100 text-gray-600 dark:bg-[#27272a] dark:text-gray-300">
+                        <span className="tag">
                           {user.role === 'admin'
                             ? t('adminAccess.roleAdmin') || 'admin'
                             : t('adminAccess.roleUser') || 'usuario'}
                         </span>
                         {user.id === 'test-dca' && (
-                          <span className="px-2 py-0.5 rounded-full text-xs bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-300">
+                          <span className="px-2 py-0.5 rounded text-xs bg-red-50 text-red-700 dark:bg-red-950/40 dark:text-red-300">
                             {t('adminAccess.testAccount') || 'Test'}
                           </span>
                         )}
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs bg-blue-50 text-blue-600 dark:bg-blue-950/40 dark:text-blue-400">
+                        <span className="tag gap-1">
                           <Clock className="w-3 h-3" />
                           {user.lastLogin
                             ? formatTimeAgo(user.lastLogin, t)
                             : t('adminAccess.lastLoginNever') || 'Nunca'}
                         </span>
                       </div>
+                      {!isSelf && user.role !== 'admin' && (
+                        <div className="mt-2">
+                          <ModuleChips
+                            modules={user.modules ?? ['finances']}
+                            disabled={savingUserId === user.id}
+                            onChange={(modules) => handleModules(user, modules)}
+                          />
+                        </div>
+                      )}
                     </div>
 
                     {isSelf ? (
-                      <div className="col-span-6 text-xs text-gray-400 dark:text-gray-500 text-center italic">
+                      <div className="col-span-6 text-xs text-gray-400 dark:text-gray-500 text-center">
                         {t('adminAccess.mainAdminLabel') ||
                           'Administrador principal (permisos fijos)'}
                       </div>
@@ -405,7 +465,7 @@ const AdminAccess = () => {
                             type="button"
                             onClick={() => handleResetPassword(user)}
                             disabled={resettingUserId === user.id}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-xs font-medium transition-colors bg-white dark:bg-[#18181b] border-gray-200 dark:border-[#27272a] text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-[#27272a] disabled:opacity-60 disabled:cursor-not-allowed"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border text-xs font-medium transition-colors bg-white dark:bg-[#18181b] border-gray-200 dark:border-[#27272a] text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-[#27272a] disabled:opacity-60 disabled:cursor-not-allowed"
                           >
                             {resettingUserId === user.id ? (
                               <Loader2 className="w-3 h-3 animate-spin" />
@@ -424,7 +484,7 @@ const AdminAccess = () => {
                                 type="button"
                                 onClick={() => handleDeleteUser(user)}
                                 disabled={deletingUserId === user.id}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold bg-red-500 text-white hover:bg-red-600 disabled:opacity-60 transition-colors"
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-xs font-semibold bg-red-500 text-white hover:bg-red-600 disabled:opacity-60 transition-colors"
                               >
                                 {deletingUserId === user.id ? (
                                   <Loader2 className="w-3 h-3 animate-spin" />
@@ -467,22 +527,29 @@ const AdminAccess = () => {
                           {isSelf ? ' · tú' : ''}
                         </span>
                       </div>
-                      <span className="px-2 py-0.5 rounded-full text-xs bg-gray-100 text-gray-600 dark:bg-[#27272a] dark:text-gray-300">
+                      <span className="tag">
                         {user.role === 'admin'
                           ? t('adminAccess.roleAdmin') || 'admin'
                           : t('adminAccess.roleUser') || 'usuario'}
                       </span>
                     </div>
+                    {!isSelf && user.role !== 'admin' && (
+                      <ModuleChips
+                        modules={user.modules ?? ['finances']}
+                        disabled={savingUserId === user.id}
+                        onChange={(modules) => handleModules(user, modules)}
+                      />
+                    )}
                     {!isSelf && (
                       <div className="grid grid-cols-2 gap-x-4 gap-y-3">
                         {[
                           {
-                            label: t('adminAccess.portfolioBuilderLabel') || 'Portfolio Builder',
+                            label: t('adminAccess.portfolioBuilderLabel') || 'Carteras',
                             on: user.permissions?.portfolioBuilder,
                             handler: () => handleTogglePortfolioBuilder(user),
                           },
                           {
-                            label: t('adminAccess.financesLabel') || 'Finanzas',
+                            label: t('adminAccess.financesLabel') || 'Movimientos',
                             on: user.permissions?.canAccessFinances ?? true,
                             handler: () => handleToggleFinances(user),
                           },
@@ -513,7 +580,7 @@ const AdminAccess = () => {
                             <button
                               type="button"
                               onClick={() => handleDeleteUser(user)}
-                              className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold bg-red-500 text-white hover:bg-red-600 transition-colors"
+                              className="inline-flex items-center gap-1 px-3 py-1 rounded text-xs font-semibold bg-red-500 text-white hover:bg-red-600 transition-colors"
                             >
                               {t('adminAccess.deleteConfirmButton') || '¿Eliminar?'}
                             </button>
@@ -538,7 +605,7 @@ const AdminAccess = () => {
                       </div>
                     )}
                     {isSelf && (
-                      <p className="text-xs text-gray-400 dark:text-gray-500 italic">
+                      <p className="text-xs text-gray-400 dark:text-gray-500">
                         {t('adminAccess.mainAdminLabel') ||
                           'Administrador principal (permisos fijos)'}
                       </p>
@@ -555,6 +622,49 @@ const AdminAccess = () => {
             )}
           </div>
         </div>
+
+        <form onSubmit={handleCreateUser} className="card space-y-3">
+          <h2 className="text-base font-semibold">{t('adminAccess.newUser')}</h2>
+          <div className="grid gap-3 md:grid-cols-3">
+            {[
+              ['id', 'adminAccess.newUserId', { pattern: '[a-z0-9_\\-]{2,32}' }],
+              ['name', 'adminAccess.newUserName', {}],
+              [
+                'password',
+                'adminAccess.newUserPassword',
+                { type: 'password', minLength: 8, autoComplete: 'new-password' },
+              ],
+            ].map(([key, label, props]) => (
+              <label key={key} className="text-sm">
+                {t(label)}
+                <input
+                  {...props}
+                  required
+                  className="input-field mt-1"
+                  value={newUser[key]}
+                  onChange={(e) =>
+                    setNewUser((u) => ({
+                      ...u,
+                      [key]: key === 'id' ? e.target.value.toLowerCase() : e.target.value,
+                    }))
+                  }
+                />
+              </label>
+            ))}
+          </div>
+          <ModuleChips
+            modules={newUser.modules}
+            disabled={creating}
+            onChange={(modules) => setNewUser((u) => ({ ...u, modules }))}
+          />
+          <button
+            type="submit"
+            className="btn-primary"
+            disabled={creating || !newUser.modules.length}
+          >
+            {t('adminAccess.newUserSubmit')}
+          </button>
+        </form>
       </div>
     </div>
   );

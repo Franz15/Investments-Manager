@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { X, ArrowUp, ArrowDown, Link, Camera, FileText, ChevronDown } from 'lucide-react';
 import api from '../services/api';
 import { useTranslation } from '../contexts/TranslationContext';
+import { numberFormat } from '../utils/format';
 
 const QuickTransactionForm = ({
   isOpen,
@@ -58,12 +59,14 @@ const QuickTransactionForm = ({
       const requests = [
         api.get('/subaccounts'),
         api.get('/categories', { params: { business: businessId || 'null' } }),
-        api.get('/transactions', { params: { business: businessId || 'null' } }),
+        api.get('/transactions/statistics/by-category', {
+          params: { business: businessId || 'null' },
+        }),
       ];
       if (!businessId) requests.push(api.get('/debts', { params: { status: 'active' } }));
 
       const results = await Promise.all(requests);
-      const [subAccountsRes, categoriesRes, txRes] = results;
+      const [subAccountsRes, categoriesRes, usedRes] = results;
 
       const filteredSubAccounts = subAccountsRes.data.filter(
         (sa) => sa.isActive && (sa.type === 'cash' || sa.type === 'savings')
@@ -75,7 +78,7 @@ const QuickTransactionForm = ({
 
       // Sugerencias: categorías API + categorías únicas de transacciones existentes
       const apiNames = new Set(filteredCategories.map((c) => c.name));
-      const txNames = (txRes.data || []).map((tx) => tx.category).filter(Boolean);
+      const txNames = (usedRes.data || []).map((c) => c.category).filter(Boolean);
       const extra = txNames.filter((n) => !apiNames.has(n));
       setCategorySuggestions([...filteredCategories.map((c) => c.name), ...new Set(extra)]);
 
@@ -189,13 +192,15 @@ const QuickTransactionForm = ({
   );
 
   return createPortal(
-    <div className="fixed inset-0 bg-black bg-opacity-50 dark:bg-opacity-70 flex items-center justify-center z-50 p-4">
+    <div className="modal-overlay p-4">
       <div className="modal-content max-w-md w-full">
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100">
             {t('quickTransaction.title')}
           </h2>
           <button
+            aria-label={t('common.close')}
+            data-modal-close
             onClick={onClose}
             className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
           >
@@ -331,7 +336,7 @@ const QuickTransactionForm = ({
                   ))}
                 </datalist>
                 <p className="text-xs text-amber-600 dark:text-amber-400 mt-1">
-                  Sin categorías — ve a Finanzas → Categorías para crearlas.
+                  Sin categorías. Créalas en Movimientos → Categorías.
                 </p>
               </>
             )}
@@ -399,8 +404,8 @@ const QuickTransactionForm = ({
                 <option value="">{t('quickTransaction.noDebt')}</option>
                 {activeDebts.map((debt) => (
                   <option key={debt._id} value={debt._id}>
-                    {debt.name} —{' '}
-                    {new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(
+                    {debt.name} ·{' '}
+                    {numberFormat({ style: 'currency', currency: 'EUR' }).format(
                       debt.remainingAmount
                     )}{' '}
                     {t('quickTransaction.pending')}
@@ -478,12 +483,10 @@ const QuickTransactionForm = ({
             {formData.tags?.length > 0 && (
               <div className="flex flex-wrap gap-1.5 mb-2">
                 {formData.tags.map((tag) => (
-                  <span
-                    key={tag}
-                    className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-400"
-                  >
+                  <span key={tag} className="tag gap-1">
                     {tag}
                     <button
+                      aria-label={t('common.delete')}
                       type="button"
                       onClick={() =>
                         setFormData((prev) => ({

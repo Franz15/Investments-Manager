@@ -5,6 +5,7 @@ import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import api from '../services/api';
 import { useTranslation } from '../contexts/TranslationContext';
+import { numberFormat, formatDecimal } from '../utils/format';
 
 const BudgetDetailModal = ({ isOpen, onClose, budget, budgetStats, onUpdate, onDelete }) => {
   const { t } = useTranslation();
@@ -116,7 +117,7 @@ const BudgetDetailModal = ({ isOpen, onClose, budget, budgetStats, onUpdate, onD
   );
 
   return createPortal(
-    <div className="fixed inset-0 bg-black bg-opacity-50 dark:bg-opacity-70 flex items-center justify-center z-50 p-4">
+    <div className="modal-overlay p-4">
       <div className="modal-content max-w-2xl w-full max-h-[90dvh] overflow-y-auto">
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-2xl font-bold text-gray-900 dark:text-gray-100">
@@ -143,6 +144,8 @@ const BudgetDetailModal = ({ isOpen, onClose, budget, budgetStats, onUpdate, onD
               </>
             )}
             <button
+              aria-label={t('common.close')}
+              data-modal-close
               onClick={onClose}
               className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200"
             >
@@ -312,7 +315,7 @@ const BudgetDetailModal = ({ isOpen, onClose, budget, budgetStats, onUpdate, onD
                   {t('budgets.amount')}
                 </label>
                 <p className="text-lg font-semibold text-gray-900 dark:text-gray-100">
-                  {new Intl.NumberFormat('es-ES', {
+                  {numberFormat({
                     style: 'currency',
                     currency: budget.currency,
                   }).format(budget.amount)}
@@ -392,7 +395,7 @@ const BudgetDetailModal = ({ isOpen, onClose, budget, budgetStats, onUpdate, onD
                       {t('budgets.totalSpent')}
                     </span>
                     <span className="text-sm font-semibold text-red-600">
-                      {new Intl.NumberFormat('es-ES', {
+                      {numberFormat({
                         style: 'currency',
                         currency: budget.currency,
                       }).format(spent)}
@@ -407,7 +410,7 @@ const BudgetDetailModal = ({ isOpen, onClose, budget, budgetStats, onUpdate, onD
                         remaining >= 0 ? 'text-green-600' : 'text-red-600'
                       }`}
                     >
-                      {new Intl.NumberFormat('es-ES', {
+                      {numberFormat({
                         style: 'currency',
                         currency: budget.currency,
                       }).format(remaining)}
@@ -438,7 +441,7 @@ const BudgetDetailModal = ({ isOpen, onClose, budget, budgetStats, onUpdate, onD
                             : 'text-green-600'
                       }`}
                     >
-                      {percentageUsed.toFixed(1)}%
+                      {formatDecimal(percentageUsed, 1)}%
                     </span>
                   </div>
                 </div>

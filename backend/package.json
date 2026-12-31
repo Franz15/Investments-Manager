@@ -1,6 +1,6 @@
 {
   "name": "investments-manager-backend",
-  "version": "0.3.7.1",
+  "version": "0.4.0",
   "description": "Backend para el gestor de inversiones",
   "main": "server.js",
   "type": "module",
@@ -30,6 +30,7 @@
     "mongoose": "^8.0.3",
     "multer": "^2.1.1",
     "node-cron": "^4.2.1",
+    "ws": "^8.23.4",
     "yahoo-finance2": "^3.11.2"
   },
   "devDependencies": {

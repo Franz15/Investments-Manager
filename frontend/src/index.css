@@ -1,128 +1,47 @@
 /* ── Fonts ─────────────────────────────────────────────────────── */
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=DM+Mono:wght@400;500&display=swap');
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+/* Las variantes (dark:, hover:…) van aquí y no al final del fichero: con la misma
+   especificidad gana la última, y los puentes de abajo tienen que ganar. */
+@tailwind variants;
 
-/* ── Accent-tint bridges (light mode only) ───────────────────────── */
-/* Tailwind's gray scale compiles to static hex values at build time.  */
-/* These overrides remap the common surface classes to the dynamic      */
-/* user-color tints so the whole app follows the profile accent color. */
-/* Specificity (0,2,0) beats Tailwind's (0,1,0) — no !important needed */
-
-/* Backgrounds */
-:root:not(.dark) .bg-white {
-  background-color: var(--user-color-surface, #fff8f0);
-}
-:root:not(.dark) .bg-gray-50 {
-  background-color: var(--user-color-bg, #fff1e5);
-}
-:root:not(.dark) .bg-gray-100 {
-  background-color: var(--user-color-sidebar, #f7edd8);
+/* Controles nativos (casillas, calendario, barras de scroll) en oscuro */
+.dark {
+  color-scheme: dark;
 }
 
-/* Hover states */
-:root:not(.dark) .hover\:bg-gray-50:hover {
-  background-color: var(--user-color-bg, #fff1e5);
+/* Superficies oscuras escritas a mano en las páginas */
+.dark .dark\:bg-\[\#2c2c2e\],
+.dark .dark\:bg-\[\#1a1a1e\],
+.dark .dark\:bg-\[\#27272a\] {
+  background-color: var(--tc-surface-2);
 }
-:root:not(.dark) .hover\:bg-gray-100:hover {
-  background-color: var(--user-color-sidebar, #f7edd8);
-}
-:root:not(.dark) .hover\:bg-gray-200:hover {
-  background-color: var(--user-color-sidebar, #ede0c8);
-}
-
-/* Border dividers */
-:root:not(.dark) .border-gray-100 {
-  border-color: rgba(var(--user-color-600-rgb, 201, 150, 26), 0.08);
-}
-:root:not(.dark) .border-gray-200 {
-  border-color: rgba(var(--user-color-600-rgb, 201, 150, 26), 0.15);
+.dark .dark\:bg-\[\#18181b\] {
+  background-color: var(--tc-surface);
 }
 
-/* Text colors — muted/secondary text follows accent tint */
+/* Texto secundario: los grises 400/500 no llegan a 4,5:1 en todos los fondos */
 :root:not(.dark) .text-gray-400 {
-  color: var(--user-color-text-subtle, #a89080);
-}
-:root:not(.dark) .text-gray-500 {
-  color: var(--user-color-text-muted, #7a6a5a);
-}
-:root:not(.dark) .text-gray-600 {
-  color: var(--user-color-text-muted, #5a4a3a);
-}
-
-/* ── Dark mode bridges — sync surfaces and borders with accent ───── */
-/* Pages use dark:bg-gray-* and hardcoded dark hex values.            */
-/* These override them to follow --user-color-dark-* vars.            */
-/* Tailwind gray 50–600 are warm editorial tones (light mode only).   */
-/* All dark:* classes using those values need neutral replacements.   */
-
-/* Backgrounds */
-.dark .bg-gray-600,
-.dark .dark\:bg-gray-600 {
-  background-color: var(--user-color-dark-surface-3, #252524);
-}
-.dark .bg-gray-700,
-.dark .dark\:bg-gray-700 {
-  background-color: var(--user-color-dark-surface-2, #3a3a3c);
-}
-.dark .bg-gray-800,
-.dark .dark\:bg-gray-800 {
-  background-color: var(--user-color-dark-surface, #2c2c2e);
-}
-.dark .bg-gray-900,
-.dark .dark\:bg-gray-900 {
-  background-color: var(--user-color-dark-bg, #1c1c1e);
-}
-/* Common hardcoded dark surfaces used in pages */
-.dark .bg-\[\#2c2c2e\],
-.dark .dark\:bg-\[\#2c2c2e\] {
-  background-color: var(--user-color-dark-surface, #2c2c2e);
-}
-.dark .bg-\[\#1a1a1e\],
-.dark .dark\:bg-\[\#1a1a1e\] {
-  background-color: var(--user-color-dark-surface-2, #1a1a1e);
-}
-
-/* Hover backgrounds — warm gray 600 is the critical one (#5A4A3A) */
-.dark .dark\:hover\:bg-gray-600:hover {
-  background-color: var(--user-color-dark-surface-2, #3a3a3c);
-}
-.dark .dark\:hover\:bg-gray-700:hover {
-  background-color: var(--user-color-dark-surface-2, #3a3a3c);
-}
-.dark .dark\:hover\:bg-gray-800:hover {
-  background-color: var(--user-color-dark-surface, #2c2c2e);
-}
-
-/* Dark mode borders */
-.dark .border-gray-700,
-.dark .dark\:border-gray-700 {
-  border-color: rgba(var(--user-color-600-rgb, 255, 255, 255), 0.1);
-}
-.dark .border-gray-600,
-.dark .dark\:border-gray-600 {
-  border-color: rgba(var(--user-color-600-rgb, 255, 255, 255), 0.12);
-}
-
-/* Dark mode text — gray 100–400 are warm in Tailwind config, needs neutral */
-.dark .dark\:text-gray-100 {
-  color: #f1f1f3;
-}
-.dark .dark\:text-gray-200 {
-  color: #d1d1d6;
-}
-.dark .dark\:text-gray-300 {
-  color: #a0a0ab;
+  color: var(--tc-text-3);
 }
 .dark .dark\:text-gray-400 {
-  color: #7d7d87;
+  color: var(--tc-text-2);
+}
+.dark .dark\:text-gray-500 {
+  color: var(--tc-text-3);
+}
+/* Sin variante dark: propia. :where() no suma especificidad, así que dark:text-* sigue ganando */
+:where(.dark) .text-gray-400,
+:where(.dark) .text-gray-500,
+:where(.dark) .text-gray-600 {
+  color: var(--tc-text-2);
 }
 
 /* ═══════════════════════════════════════════════════════════════════
    TRADECLIMB DESIGN TOKENS
-   Gold (#C9961A) from logo + warm charcoal dark surfaces
+   Superficies neutras; el color del perfil solo marca acciones y datos
    ═══════════════════════════════════════════════════════════════════ */
 
 @layer base {
@@ -136,27 +55,24 @@
     --tc-gold-dim: rgba(var(--user-color-600-rgb, 201, 150, 26), 0.08);
     --tc-gold-rgb: var(--user-color-600-rgb, 201, 150, 26);
 
-    /* ── Light mode surfaces — tinte sincronizado con acento ───── */
-    --tc-bg: var(--user-color-bg, #fff1e5);
-    --tc-surface: var(--user-color-surface, #fffcf7);
-    --tc-surface-2: var(--user-color-surface-2, #f7edd8);
-    --tc-surface-3: var(--user-color-surface-3, #ede0c8);
-    --tc-border: rgba(var(--user-color-600-rgb, 201, 150, 26), 0.12);
-    --tc-border-strong: rgba(var(--user-color-600-rgb, 201, 150, 26), 0.22);
+    --tc-bg: #f4f5f6;
+    --tc-surface: #ffffff;
+    --tc-surface-2: #eceef0;
+    --tc-surface-3: #dfe2e5;
+    --tc-border: #dfe2e5;
+    --tc-border-strong: #c3c8ce;
 
-    /* ── Light mode text — tintados con acento del perfil ───────── */
-    --tc-text-1: #1a1208;
-    --tc-text-2: var(--user-color-text-muted, #6b6050);
-    --tc-text-3: var(--user-color-text-subtle, #a8998a);
+    --tc-text-1: #16181b;
+    --tc-text-2: #555b63;
+    --tc-text-3: #666d76;
 
-    /* ── Sidebar — light mode: sincronizado con acento ─────────── */
-    --sidebar-bg: var(--user-color-sidebar, #f5e9cc);
-    --sidebar-border: rgba(var(--user-color-600-rgb, 201, 150, 26), 0.12);
-    --sidebar-inactive: var(--user-color-text-muted, #8c7e6c);
-    --sidebar-hover-bg: rgba(var(--user-color-600-rgb, 201, 150, 26), 0.06);
-    --sidebar-hover-text: var(--user-color-900, #2e2416);
-    --sidebar-section-text: var(--user-color-text-subtle, #bfb09c);
-    --sidebar-divider: rgba(var(--user-color-600-rgb, 201, 150, 26), 0.08);
+    --sidebar-bg: var(--tc-bg);
+    --sidebar-border: var(--tc-border);
+    --sidebar-inactive: var(--tc-text-2);
+    --sidebar-hover-bg: var(--tc-surface-2);
+    --sidebar-hover-text: var(--tc-text-1);
+    --sidebar-section-text: var(--tc-text-3);
+    --sidebar-divider: var(--tc-border);
 
     /* ── Semantic ──────────────────────────────────────────────── */
     --tc-success: #10b981;
@@ -166,27 +82,16 @@
   }
 
   .dark {
-    /* ── Dark mode surfaces — near-black + tinte de acento ──────── */
-    --tc-bg: var(--user-color-dark-bg, #09090b);
-    --tc-surface: var(--user-color-dark-surface, #111113);
-    --tc-surface-2: var(--user-color-dark-surface-2, #1a1a1e);
-    --tc-surface-3: var(--user-color-dark-surface-3, #222228);
-    --tc-border: rgba(var(--user-color-600-rgb, 255, 255, 255), 0.1);
-    --tc-border-strong: rgba(var(--user-color-600-rgb, 255, 255, 255), 0.2);
+    --tc-bg: #111315;
+    --tc-surface: #191c1f;
+    --tc-surface-2: #24282c;
+    --tc-surface-3: #30353a;
+    --tc-border: #2a2e33;
+    --tc-border-strong: #3d434a;
 
-    /* ── Dark mode text — neutro, el acento aparece en bordes/hover */
-    --tc-text-1: #f2f0eb;
-    --tc-text-2: #8c8c88;
-    --tc-text-3: #4a4a48;
-
-    /* ── Sidebar — dark mode sincronizado con acento ────────────── */
-    --sidebar-bg: var(--user-color-dark-sidebar, #0d0d10);
-    --sidebar-border: rgba(var(--user-color-600-rgb, 255, 255, 255), 0.08);
-    --sidebar-inactive: #6e6e6a;
-    --sidebar-hover-bg: rgba(var(--user-color-600-rgb, 255, 255, 255), 0.08);
-    --sidebar-hover-text: #d0d0cc;
-    --sidebar-section-text: #333330;
-    --sidebar-divider: rgba(var(--user-color-600-rgb, 255, 255, 255), 0.06);
+    --tc-text-1: #eceef0;
+    --tc-text-2: #a4abb3;
+    --tc-text-3: #8a919a;
   }
 
   /* ── Base resets ─────────────────────────────────────────────── */
@@ -209,7 +114,7 @@
     min-height: 100vh;
     overflow-x: hidden;
     font-family:
-      'Inter',
+      'IBM Plex Sans',
       -apple-system,
       BlinkMacSystemFont,
       'Segoe UI',
@@ -218,7 +123,6 @@
     font-size: 15px;
     font-weight: 400;
     line-height: 1.55;
-    letter-spacing: -0.011em;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
@@ -229,7 +133,7 @@
       color 0.15s ease;
   }
 
-  /* ── Typography — Inter throughout, consistent UI font ─────── */
+  /* ── Typography — IBM Plex Sans en toda la interfaz ─────── */
   h1,
   h2,
   h3,
@@ -237,15 +141,15 @@
   h5,
   h6 {
     font-family:
-      'Inter',
+      'IBM Plex Sans',
       -apple-system,
       BlinkMacSystemFont,
       'Segoe UI',
       system-ui,
       sans-serif;
     font-weight: 600;
-    letter-spacing: -0.025em;
-    line-height: 1.2;
+    letter-spacing: -0.01em;
+    line-height: 1.25;
     color: var(--tc-text-1);
   }
 
@@ -261,6 +165,23 @@
       'tnum' 1,
       'zero' 1;
     letter-spacing: -0.02em;
+  }
+
+  /* ── Foco de teclado visible ─────────────────────────────────── */
+  :focus-visible {
+    outline: 2px solid var(--user-color-600, #b58717);
+    outline-offset: 2px;
+  }
+
+  /* El spinner gira siempre: quieto parece que la app se ha colgado */
+  @media (prefers-reduced-motion: reduce) {
+    *:not(.animate-spin),
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
   }
 
   /* ── Scrollbar ───────────────────────────────────────────────── */
@@ -305,9 +226,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(0, 0, 0, 0.45);
-  backdrop-filter: blur(10px) saturate(150%);
-  -webkit-backdrop-filter: blur(10px) saturate(150%);
+  background: rgba(0, 0, 0, 0.5);
 }
 
 .dark .modal-overlay {
@@ -328,125 +247,124 @@ svg.lucide {
    ═══════════════════════════════════════════════════════════════════ */
 
 @layer components {
-  /* ─── Cards — FT editorial: flat, border-driven, no lift ─────── */
-  .card {
-    background: var(--tc-surface);
-    border: 1px solid var(--tc-border);
-    border-radius: 10px;
-    padding: 1.5rem;
-    transition: border-color 0.18s ease;
-  }
-
-  .card:hover {
-    border-color: var(--tc-border-strong);
-  }
-
-  .dark .card:hover {
-    border-color: rgba(255, 255, 255, 0.1);
-  }
-
-  .card-hover {
-    @apply card cursor-pointer;
-  }
-
-  /* ─── Stat Cards (financial KPI) — clean, no glow ────────────── */
+  .card,
   .stat-card {
     background: var(--tc-surface);
     border: 1px solid var(--tc-border);
-    border-radius: 10px;
-    padding: 1.5rem;
-    transition: border-color 0.18s ease;
+    border-radius: 6px;
+    padding: 1.25rem;
   }
 
-  .stat-card:hover {
-    border-color: rgba(var(--tc-gold-rgb), 0.22);
+  /* El borde solo reacciona en lo que se puede pulsar */
+  .card.cursor-pointer:hover,
+  .stat-card.cursor-pointer:hover {
+    border-color: var(--tc-border-strong);
   }
 
   /* ─── Buttons ────────────────────────────────────────────────── */
 
-  /* Primary (tinted): fondo acento translúcido + texto/icono en acento */
-  .btn-primary {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.5rem;
-    background: rgba(var(--user-color-600-rgb, 201, 150, 26), 0.16);
-    color: var(--user-color-700, #b58717);
-    padding: 0.625rem 1.5rem;
-    border-radius: 10px;
-    font-weight: 600;
-    font-size: 0.875rem;
-    letter-spacing: -0.01em;
-    border: 1px solid rgba(var(--user-color-600-rgb, 201, 150, 26), 0.22);
-    cursor: pointer;
-    transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
-    white-space: nowrap;
-  }
-
-  .btn-primary:hover {
-    background: rgba(var(--user-color-600-rgb, 201, 150, 26), 0.23);
-    border-color: rgba(var(--user-color-600-rgb, 201, 150, 26), 0.35);
-    color: var(--user-color-800, #92690f);
-  }
-
-  .btn-primary:active {
-    background: rgba(var(--user-color-600-rgb, 201, 150, 26), 0.3);
-  }
-
-  .dark .btn-primary {
-    background: rgba(var(--user-color-600-rgb, 201, 150, 26), 0.16);
-    color: var(--user-color-300, #e0b65a);
-    border-color: rgba(var(--user-color-600-rgb, 201, 150, 26), 0.28);
-  }
-
-  .dark .btn-primary:hover {
-    background: rgba(var(--user-color-600-rgb, 201, 150, 26), 0.24);
-    border-color: rgba(var(--user-color-600-rgb, 201, 150, 26), 0.45);
-    color: var(--user-color-200, #eccf8a);
-  }
-
-  .btn-primary:disabled {
-    opacity: 0.45;
-    cursor: not-allowed;
-    transform: none;
-    box-shadow: none;
-  }
-
-  /* Secondary: outlined accent — borde y texto en color de acento */
+  .btn-primary,
   .btn-secondary {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 0.5rem;
-    background: transparent;
-    color: var(--tc-gold);
-    border: 1px solid rgba(var(--user-color-600-rgb, 201, 150, 26), 0.35);
-    padding: 0.625rem 1.5rem;
-    border-radius: 10px;
+    padding: 0.5rem 1rem;
+    border: 1px solid transparent;
+    border-radius: 6px;
     font-weight: 500;
     font-size: 0.875rem;
-    letter-spacing: -0.01em;
     cursor: pointer;
-    transition: all 0.18s cubic-bezier(0.4, 0, 0.2, 1);
+    transition:
+      background-color 0.12s ease,
+      border-color 0.12s ease;
     white-space: nowrap;
   }
 
+  /* Fondo translúcido con borde y texto en el color del perfil */
+  .btn-primary {
+    background: rgba(var(--user-color-600-rgb, 181, 135, 23), 0.16);
+    border-color: rgba(var(--user-color-600-rgb, 181, 135, 23), 0.3);
+    color: var(--user-color-800, #83620f);
+    font-weight: 600;
+  }
+
+  .btn-primary:hover {
+    background: rgba(var(--user-color-600-rgb, 181, 135, 23), 0.24);
+    border-color: rgba(var(--user-color-600-rgb, 181, 135, 23), 0.45);
+  }
+
+  .dark .btn-primary {
+    color: var(--user-color-300, #e4cb8d);
+  }
+
+  /* El hueco lo pone `gap`; el mr-* del icono lo duplicaba */
+  .btn-primary > svg,
+  .btn-secondary > svg {
+    margin-right: 0 !important;
+  }
+
+  .btn-primary:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .btn-secondary {
+    background: var(--tc-surface);
+    color: var(--tc-text-1);
+    border-color: var(--tc-border-strong);
+  }
+
   .btn-secondary:hover {
-    background: var(--tc-gold-dim);
-    border-color: rgba(var(--user-color-600-rgb, 201, 150, 26), 0.55);
+    background: var(--tc-surface-2);
   }
 
-  .btn-secondary:active {
-    box-shadow: none;
+  /* Acciones de fila: solo icono; color en comprar, retirar y cerrar o borrar */
+  .btn-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.5rem;
+    border-radius: 6px;
+    color: var(--tc-text-2);
+    transition: background-color 0.12s ease;
   }
 
-  .dark .btn-secondary {
-    border-color: rgba(var(--user-color-600-rgb, 201, 150, 26), 0.3);
+  .btn-icon:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
   }
 
-  .dark .btn-secondary:hover {
-    background: rgba(var(--user-color-600-rgb, 201, 150, 26), 0.1);
-    border-color: rgba(var(--user-color-600-rgb, 201, 150, 26), 0.5);
+  .btn-icon:hover {
+    background: var(--tc-surface-2);
+    color: var(--tc-text-1);
+  }
+
+  .btn-icon-add,
+  .btn-icon-add:hover {
+    color: #15803d;
+  }
+
+  .btn-icon-sell,
+  .btn-icon-sell:hover {
+    color: #c2410c;
+  }
+
+  .btn-icon-danger,
+  .btn-icon-danger:hover {
+    color: #dc2626;
+  }
+
+  .dark .btn-icon-add {
+    color: #4ade80;
+  }
+
+  .dark .btn-icon-sell {
+    color: #fb923c;
+  }
+
+  .dark .btn-icon-danger {
+    color: #f87171;
   }
 
   /* Ghost: no background */
@@ -482,7 +400,7 @@ svg.lucide {
     color: #ef4444;
     border: 1px solid rgba(239, 68, 68, 0.2);
     padding: 0.625rem 1.5rem;
-    border-radius: 10px;
+    border-radius: 6px;
     font-weight: 500;
     font-size: 0.875rem;
     cursor: pointer;
@@ -495,12 +413,17 @@ svg.lucide {
   }
 
   /* ─── Inputs ─────────────────────────────────────────────────── */
+  input[type='checkbox'],
+  input[type='radio'] {
+    accent-color: var(--user-color-600, #b58717);
+  }
+
   .input-field {
     width: 100%;
     padding: 0.625rem 1rem;
     background: var(--tc-surface);
     border: 1px solid var(--tc-border);
-    border-radius: 10px;
+    border-radius: 6px;
     color: var(--tc-text-1);
     font-size: 0.875rem;
     font-family: inherit;
@@ -522,85 +445,48 @@ svg.lucide {
     box-shadow: 0 0 0 3px rgba(var(--user-color-600-rgb, 201, 150, 26), 0.15);
   }
 
-  /* ─── Badges ─────────────────────────────────────────────────── */
-  .badge {
+  /* ─── Etiquetas: fondo neutro; el punto usa el color de la clase en las gráficas ── */
+  .tag {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
-    padding: 2px 8px;
-    border-radius: 9999px;
+    padding: 1px 6px;
+    border-radius: 4px;
     font-size: 0.75rem;
-    font-weight: 500;
-    letter-spacing: 0.01em;
-  }
-
-  .badge-success {
-    @apply badge;
-    background: rgba(16, 185, 129, 0.1);
-    color: #059669;
-    border: 1px solid rgba(16, 185, 129, 0.2);
-  }
-
-  .dark .badge-success {
-    background: rgba(16, 185, 129, 0.12);
-    color: #34d399;
-    border-color: rgba(16, 185, 129, 0.25);
-  }
-
-  .badge-danger {
-    @apply badge;
-    background: rgba(239, 68, 68, 0.1);
-    color: #dc2626;
-    border: 1px solid rgba(239, 68, 68, 0.2);
-  }
-
-  .dark .badge-danger {
-    background: rgba(239, 68, 68, 0.12);
-    color: #f87171;
-    border-color: rgba(239, 68, 68, 0.25);
-  }
-
-  .badge-gold {
-    @apply badge;
-    background: rgba(var(--user-color-600-rgb, 201, 150, 26), 0.1);
-    color: var(--user-color-700, #a17815);
-    border: 1px solid rgba(var(--user-color-600-rgb, 201, 150, 26), 0.2);
-  }
-
-  .dark .badge-gold {
-    background: rgba(var(--user-color-600-rgb, 201, 150, 26), 0.12);
-    color: var(--user-color-400, #d4a420);
-    border-color: rgba(var(--user-color-600-rgb, 201, 150, 26), 0.25);
-  }
-
-  .badge-neutral {
-    @apply badge;
     background: var(--tc-surface-2);
     color: var(--tc-text-2);
-    border: 1px solid var(--tc-border);
+  }
+
+  .tag-fixed::before,
+  .tag-variable::before,
+  .tag-alternative::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    margin-right: 5px;
+    border-radius: 9999px;
+    background: #3b82f6;
+  }
+
+  .tag-variable::before {
+    background: #10b981;
+  }
+
+  .tag-alternative::before {
+    background: #8b5cf6;
   }
 
   /* ─── Modal Content ──────────────────────────────────────────── */
   .modal-content {
     background: var(--tc-surface);
     border: 1px solid var(--tc-border);
-    border-radius: 20px;
-    padding: 1.75rem;
+    border-radius: 8px;
+    padding: 1.5rem;
     max-height: 90vh;
     max-height: 90dvh;
     overflow-y: auto;
     width: calc(100% - 2rem);
     max-width: 560px;
-    box-shadow:
-      0 24px 64px rgba(0, 0, 0, 0.12),
-      0 8px 24px rgba(0, 0, 0, 0.08);
-    animation: scaleIn 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.1);
-  }
-
-  .dark .modal-content {
-    box-shadow:
-      0 24px 64px rgba(0, 0, 0, 0.5),
-      0 8px 24px rgba(0, 0, 0, 0.35);
+    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
   }
 
   /* ─── Sidebar navigation — theme-aware via CSS vars ─────────── */
@@ -619,32 +505,10 @@ svg.lucide {
 
   /* ─── Section titles ─────────────────────────────────────────── */
   .section-title {
-    font-size: 0.6875rem;
-    font-weight: 600;
-    letter-spacing: 0.09em;
-    text-transform: uppercase;
+    font-size: 0.75rem;
+    font-weight: 500;
     color: var(--sidebar-section-text);
     line-height: 1;
-  }
-
-  /* ─── Glass card ─────────────────────────────────────────────── */
-  .glass-card {
-    background: rgba(255, 255, 255, 0.65);
-    border: 1px solid rgba(255, 255, 255, 0.8);
-    border-radius: 16px;
-    backdrop-filter: blur(20px) saturate(180%);
-    -webkit-backdrop-filter: blur(20px) saturate(180%);
-    box-shadow:
-      0 8px 32px rgba(0, 0, 0, 0.06),
-      inset 0 1px 0 rgba(255, 255, 255, 0.9);
-  }
-
-  .dark .glass-card {
-    background: rgba(26, 26, 30, 0.75);
-    border-color: rgba(255, 255, 255, 0.08);
-    box-shadow:
-      0 8px 32px rgba(0, 0, 0, 0.3),
-      inset 0 1px 0 rgba(255, 255, 255, 0.05);
   }
 
   /* ─── Bottom navigation (mobile) ─────────────────────────────── */
@@ -656,7 +520,7 @@ svg.lucide {
     gap: 3px;
     flex: 1;
     padding: 8px 4px;
-    border-radius: 10px;
+    border-radius: 6px;
     transition: all 0.15s ease;
     color: #8a8a84;
     text-decoration: none;
@@ -668,14 +532,12 @@ svg.lucide {
     color: var(--tc-gold);
   }
 
-  .bottom-nav-item:active {
-    transform: scale(0.92);
-    opacity: 0.8;
-  }
-
   /* ─── User accent utilities (dynamic color) ──────────────────── */
   .text-user-accent {
-    color: var(--user-color-600);
+    color: var(--user-color-800);
+  }
+  .dark .text-user-accent {
+    color: var(--user-color-400);
   }
   .bg-user-accent {
     background-color: var(--user-color-600);
@@ -684,9 +546,6 @@ svg.lucide {
     border-color: var(--user-color-300);
   }
 
-  .hover\:text-user-accent:hover {
-    color: var(--user-color-700);
-  }
   .hover\:border-user-accent:hover {
     border-color: var(--user-color-400);
   }
@@ -722,11 +581,9 @@ svg.lucide {
 .recharts-default-tooltip {
   background: var(--tc-surface) !important;
   border: 1px solid var(--tc-border) !important;
-  border-radius: 12px !important;
+  border-radius: 6px !important;
   padding: 10px 14px !important;
-  box-shadow:
-    0 8px 24px rgba(0, 0, 0, 0.1),
-    0 2px 8px rgba(0, 0, 0, 0.06) !important;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12) !important;
 }
 
 .recharts-tooltip-label {
@@ -760,7 +617,7 @@ svg.lucide {
   padding: 0.625rem 1rem;
   background: var(--tc-surface);
   border: 1px solid var(--tc-border);
-  border-radius: 10px;
+  border-radius: 6px;
   color: var(--tc-text-1);
   font-size: 0.875rem;
   font-family: inherit;
@@ -775,29 +632,29 @@ svg.lucide {
 
 .react-datepicker {
   font-family:
-    'Inter',
+    'IBM Plex Sans',
     -apple-system,
     sans-serif;
   background: var(--tc-surface) !important;
   border: 1px solid var(--tc-border) !important;
-  border-radius: 14px !important;
+  border-radius: 6px !important;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.12) !important;
   overflow: hidden;
 }
 
 .react-datepicker__header {
-  background: var(--tc-gold) !important;
+  background: var(--tc-surface-2) !important;
   border-bottom: none !important;
   padding-top: 0.875rem !important;
 }
 
 .react-datepicker__current-month {
-  color: #0f0f0d !important;
+  color: var(--tc-text-1) !important;
   font-weight: 700 !important;
   font-size: 0.875rem !important;
 }
 .react-datepicker__day-name {
-  color: rgba(15, 15, 13, 0.65) !important;
+  color: var(--tc-text-2) !important;
   font-weight: 500 !important;
 }
 .react-datepicker__day {
@@ -810,7 +667,7 @@ svg.lucide {
 }
 .react-datepicker__day--selected {
   background: var(--tc-gold) !important;
-  color: #0f0f0d !important;
+  color: var(--user-color-on, #16181b) !important;
   font-weight: 600 !important;
 }
 .react-datepicker__day--today {
@@ -823,23 +680,12 @@ svg.lucide {
   cursor: not-allowed;
 }
 .react-datepicker__navigation-icon::before {
-  border-color: #0f0f0d !important;
+  border-color: var(--tc-text-2) !important;
 }
 
 /* ═══════════════════════════════════════════════════════════════════
    KEYFRAMES (referenced from tailwind config)
    ═══════════════════════════════════════════════════════════════════ */
-@keyframes scaleIn {
-  from {
-    transform: scale(0.94);
-    opacity: 0;
-  }
-  to {
-    transform: scale(1);
-    opacity: 1;
-  }
-}
-
 @keyframes shimmer {
   from {
     background-position: -200% 0;

@@ -189,7 +189,7 @@ router.get('/statistics/summary', async (req, res) => {
       if (endDate) query.date.$lte = new Date(endDate);
     }
 
-    const transactions = await Transaction.find(query);
+    const transactions = await Transaction.find(query).lean();
 
     const totalIncome = transactions
       .filter((t) => t.type === 'income')
@@ -323,7 +323,7 @@ router.get('/statistics/by-period', async (req, res) => {
       $gte: baseStartDate,
       $lte: baseEndDate,
     };
-    const baseTransactions = await Transaction.find(query);
+    const baseTransactions = await Transaction.find(query).lean();
 
     const baseData = groupByPeriod(baseTransactions, period || 'monthly');
 
@@ -335,7 +335,7 @@ router.get('/statistics/by-period', async (req, res) => {
         $gte: compareStartDate,
         $lte: compareEndDate,
       };
-      const compareTransactions = await Transaction.find(compareQuery);
+      const compareTransactions = await Transaction.find(compareQuery).lean();
       compareData = groupByPeriod(compareTransactions, period || 'monthly');
     }
 
@@ -385,7 +385,7 @@ router.get('/statistics/by-category', async (req, res) => {
       if (endDate) query.date.$lte = new Date(endDate);
     }
 
-    const transactions = await Transaction.find(query);
+    const transactions = await Transaction.find(query).lean();
 
     const categoryStats = {};
     transactions.forEach((t) => {
@@ -497,7 +497,7 @@ router.get('/:id', async (req, res) => {
       .populate('business', 'name color')
       .populate('debt', 'name type remainingAmount totalAmount monthlyPayment');
     if (!transaction) {
-      return res.status(404).json({ message: 'Transacción no encontrada' });
+      return res.status(404).json({ message: 'Movimiento no encontrado' });
     }
 
     res.json(transaction);
@@ -554,7 +554,7 @@ router.post('/', async (req, res) => {
           type: 'cash',
           balance: 0,
           currency: account.currency,
-          description: 'Subcuenta creada autom?ticamente para transacciones',
+          description: 'Subcuenta creada automáticamente para movimientos',
         });
         await targetSubAccount.save();
       }
@@ -617,7 +617,7 @@ router.put('/:id', async (req, res) => {
       user: req.userId,
     });
     if (!oldTransaction) {
-      return res.status(404).json({ message: 'Transacción no encontrada' });
+      return res.status(404).json({ message: 'Movimiento no encontrado' });
     }
 
     // FEAT-39: las partes solo se cambian en PUT /:id/splits
@@ -699,7 +699,7 @@ router.put('/:id', async (req, res) => {
           type: 'cash',
           balance: 0,
           currency: account.currency,
-          description: 'Subcuenta creada automáticamente para transacciones',
+          description: 'Subcuenta creada automáticamente para movimientos',
         });
         await newSubAccount.save();
       }
@@ -779,7 +779,7 @@ router.put('/:id', async (req, res) => {
       .populate('business', 'name color')
       .populate('debt', 'name type remainingAmount totalAmount monthlyPayment');
     if (!transaction) {
-      return res.status(404).json({ message: 'Transacción no encontrada' });
+      return res.status(404).json({ message: 'Movimiento no encontrado' });
     }
 
     res.json(transaction);
@@ -795,7 +795,7 @@ router.put('/:id/receipt', async (req, res) => {
   try {
     const transaction = await Transaction.findOne({ _id: req.params.id, user: req.userId });
     if (!transaction) {
-      return res.status(404).json({ message: 'Transacción no encontrada' });
+      return res.status(404).json({ message: 'Movimiento no encontrado' });
     }
 
     const text = typeof req.body.text === 'string' ? req.body.text : '';
@@ -839,7 +839,7 @@ router.put('/:id/splits', async (req, res) => {
   try {
     const transaction = await Transaction.findOne({ _id: req.params.id, user: req.userId });
     if (!transaction) {
-      return res.status(404).json({ message: 'Transacción no encontrada' });
+      return res.status(404).json({ message: 'Movimiento no encontrado' });
     }
 
     if (transaction.receipt?.items?.length) {
@@ -880,7 +880,7 @@ router.delete('/:id', async (req, res) => {
     });
 
     if (!transaction) {
-      return res.status(404).json({ message: 'Transacción no encontrada' });
+      return res.status(404).json({ message: 'Movimiento no encontrado' });
     }
 
     // Revertir balance de la subcuenta (verificar que pertenece al usuario)
@@ -905,7 +905,7 @@ router.delete('/:id', async (req, res) => {
     }
 
     await Transaction.findByIdAndDelete(req.params.id);
-    res.json({ message: 'Transacción eliminada' });
+    res.json({ message: 'Movimiento eliminado' });
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
@@ -921,7 +921,7 @@ router.post('/:id/image', upload.single('image'), async (req, res) => {
     const transaction = await Transaction.findOne({ _id: req.params.id, user: req.userId });
     if (!transaction) {
       fs.unlinkSync(req.file.path);
-      return res.status(404).json({ message: 'Transacción no encontrada' });
+      return res.status(404).json({ message: 'Movimiento no encontrado' });
     }
 
     // Eliminar imagen anterior si existe
@@ -948,7 +948,7 @@ router.post('/:id/image', upload.single('image'), async (req, res) => {
 router.delete('/:id/image', async (req, res) => {
   try {
     const transaction = await Transaction.findOne({ _id: req.params.id, user: req.userId });
-    if (!transaction) return res.status(404).json({ message: 'Transacción no encontrada' });
+    if (!transaction) return res.status(404).json({ message: 'Movimiento no encontrado' });
 
     if (transaction.imageUrl) {
       const filePath = path.join(__dirname, '..', transaction.imageUrl.replace(/^\//, ''));

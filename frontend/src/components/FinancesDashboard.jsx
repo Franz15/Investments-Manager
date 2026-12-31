@@ -17,6 +17,7 @@ import QuickTransactionForm from './QuickTransactionForm';
 import TransactionDetailModal from './TransactionDetailModal';
 import BudgetDetailModal from './BudgetDetailModal';
 import FinancialAnalysis from './FinancialAnalysis';
+import { numberFormat, formatDecimal } from '../utils/format';
 
 const FinancesDashboard = ({ businessId = null }) => {
   const { t } = useTranslation();
@@ -115,7 +116,7 @@ const FinancesDashboard = ({ businessId = null }) => {
         </button>
         <button
           onClick={() => setShowQuickForm(true)}
-          className="btn-primary flex items-center gap-2 shadow-lg hover:shadow-xl transition-shadow"
+          className="btn-primary flex items-center gap-2"
         >
           <Plus className="h-5 w-5" />
           {t('quickTransaction.addTransaction')}
@@ -134,7 +135,7 @@ const FinancesDashboard = ({ businessId = null }) => {
                 {t('financesDashboard.totalIncome')}
               </p>
               <p className="text-2xl font-bold text-green-600 dark:text-green-400 mt-1">
-                {new Intl.NumberFormat('es-ES', {
+                {numberFormat({
                   style: 'currency',
                   currency: 'EUR',
                 }).format(statistics.totalIncome)}
@@ -153,7 +154,7 @@ const FinancesDashboard = ({ businessId = null }) => {
                 {t('financesDashboard.totalExpenses')}
               </p>
               <p className="text-2xl font-bold text-red-600 dark:text-red-400 mt-1">
-                {new Intl.NumberFormat('es-ES', {
+                {numberFormat({
                   style: 'currency',
                   currency: 'EUR',
                 }).format(statistics.totalExpenses)}
@@ -178,7 +179,7 @@ const FinancesDashboard = ({ businessId = null }) => {
                     : 'text-red-600 dark:text-red-400'
                 }`}
               >
-                {new Intl.NumberFormat('es-ES', {
+                {numberFormat({
                   style: 'currency',
                   currency: 'EUR',
                 }).format(statistics.balance)}
@@ -241,14 +242,14 @@ const FinancesDashboard = ({ businessId = null }) => {
                       </div>
                       <div className="text-right">
                         <span className="text-sm font-semibold text-gray-900 dark:text-gray-100 block">
-                          {new Intl.NumberFormat('es-ES', {
+                          {numberFormat({
                             style: 'currency',
                             currency: budget.currency,
                           }).format(budget.amount)}
                         </span>
                         {stats && (
                           <span className="text-xs text-red-600">
-                            {new Intl.NumberFormat('es-ES', {
+                            {numberFormat({
                               style: 'currency',
                               currency: budget.currency,
                             }).format(stats.spent)}{' '}
@@ -271,7 +272,7 @@ const FinancesDashboard = ({ businessId = null }) => {
                     </div>
                     {stats && (
                       <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                        {percentageUsed.toFixed(1)}% {t('budgets.usage')}
+                        {formatDecimal(percentageUsed, 1)}% {t('budgets.usage')}
                       </p>
                     )}
                   </div>
@@ -320,7 +321,7 @@ const FinancesDashboard = ({ businessId = null }) => {
                   }`}
                 >
                   {transaction.type === 'income' ? '+' : '-'}
-                  {new Intl.NumberFormat('es-ES', {
+                  {numberFormat({
                     style: 'currency',
                     currency: transaction.currency,
                   }).format(transaction.amount)}

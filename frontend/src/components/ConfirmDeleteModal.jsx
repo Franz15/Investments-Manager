@@ -1,5 +1,6 @@
 import { createPortal } from 'react-dom';
-import { AlertTriangle } from 'lucide-react';
+import {} from 'lucide-react';
+import { numberFormat } from '../utils/format';
 
 /**
  * Modal de confirmación para acciones destructivas.
@@ -23,7 +24,7 @@ const ConfirmDeleteModal = ({
 }) => {
   if (!isOpen) return null;
 
-  const fmt = (n) => new Intl.NumberFormat('es-ES', { style: 'currency', currency }).format(n ?? 0);
+  const fmt = (n) => numberFormat({ style: 'currency', currency }).format(n ?? 0);
 
   const amountColor =
     type === 'income'
@@ -35,16 +36,13 @@ const ConfirmDeleteModal = ({
   const amountSign = type === 'income' ? '+' : type === 'expense' ? '−' : '↔';
 
   return createPortal(
-    <div className="fixed inset-0 bg-black/60 dark:bg-black/75 flex items-center justify-center z-[60] p-4">
-      <div className="modal-content max-w-sm w-full">
+    <div className="modal-overlay p-4" onClick={onCancel}>
+      <div className="modal-content max-w-sm w-full" onClick={(e) => e.stopPropagation()}>
         {/* Cabecera */}
         <div className="flex items-start gap-3 mb-4">
-          <div className="flex-shrink-0 h-10 w-10 rounded-full bg-red-100 dark:bg-red-900/30 flex items-center justify-center">
-            <AlertTriangle className="h-5 w-5 text-red-600 dark:text-red-400" />
-          </div>
           <div>
             <h3 className="text-base font-semibold text-gray-900 dark:text-gray-100">
-              ¿Eliminar transacción?
+              ¿Eliminar movimiento?
             </h3>
             <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
               Esta acción no se puede deshacer.

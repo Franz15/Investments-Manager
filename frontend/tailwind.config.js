@@ -5,24 +5,19 @@ export default {
   theme: {
     extend: {
       colors: {
-        // ── Gray scale — warm light end, neutral dark end ────────────
-        // 50–600: warm editorial tones (light mode surfaces & text).
-        //         Bridged dynamically via CSS vars in index.css.
-        // 700–950: neutral near-blacks used for dark mode surfaces
-        //          (dark:bg-gray-700, dark:bg-gray-800, etc.).
-        //          Neutral here prevents warm-brown bleed in dark mode.
+        // Gris neutro. En oscuro: 900 tarjeta, 800 control, 700 control activo
         gray: {
-          50: '#FFF1E5',
-          100: '#F7EDD8',
-          200: '#EDE0C8',
-          300: '#D4C4AA',
-          400: '#A89080',
-          500: '#7A6A5A',
-          600: '#5A4A3A',
-          700: '#3A3A3C',
-          800: '#2C2C2E',
-          900: '#1C1C1E',
-          950: '#0F0F0F',
+          50: '#F4F5F6',
+          100: '#ECEEF0',
+          200: '#DFE2E5',
+          300: '#C3C8CE',
+          400: '#8A919A',
+          500: '#6B727B',
+          600: '#555B63',
+          700: '#30353A',
+          800: '#24282C',
+          900: '#191C1F',
+          950: '#111315',
         },
 
         // ── TRADECLIMB Brand Gold ─────────────────────────────────────
@@ -74,7 +69,7 @@ export default {
 
       fontFamily: {
         sans: [
-          'Inter',
+          'IBM Plex Sans',
           '-apple-system',
           'BlinkMacSystemFont',
           'Segoe UI',
@@ -82,7 +77,7 @@ export default {
           'sans-serif',
         ],
         display: [
-          'Inter',
+          'IBM Plex Sans',
           '-apple-system',
           'BlinkMacSystemFont',
           'Segoe UI',
@@ -111,12 +106,19 @@ export default {
       },
 
       borderRadius: {
+        md: '4px',
+        lg: '6px',
+        xl: '6px',
+        '2xl': '8px',
         '2.5xl': '1.25rem',
         '4xl': '2rem',
         '5xl': '2.5rem',
       },
 
       boxShadow: {
+        lg: '0 2px 8px rgba(0,0,0,0.12)',
+        xl: '0 2px 8px rgba(0,0,0,0.12)',
+        '2xl': '0 8px 24px rgba(0,0,0,0.18)',
         // ── Surface shadows ────────────────────────────────────────────
         'card-sm': '0 1px 2px rgba(0,0,0,0.04), 0 2px 8px rgba(0,0,0,0.03)',
         card: '0 1px 3px rgba(0,0,0,0.06), 0 4px 16px rgba(0,0,0,0.04)',

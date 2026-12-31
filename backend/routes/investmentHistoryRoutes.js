@@ -149,12 +149,9 @@ router.get('/investment/:investmentId', async (req, res) => {
 
     // Combinar historial con variaciones diarias
     // Las variaciones diarias tienen prioridad sobre los campos dailyChangeAmount/Percent del historial
+    const variationByTime = new Map(dailyVariations.map((v) => [v.date.getTime(), v]));
     const historyWithVariations = history.map((entry) => {
-      const variation = dailyVariations.find((v) => {
-        const vDate = new Date(v.date);
-        const eDate = new Date(entry.date);
-        return vDate.getTime() === eDate.getTime();
-      });
+      const variation = variationByTime.get(entry.date.getTime());
 
       if (variation) {
         return {
@@ -547,7 +544,9 @@ router.get('/evolution', async (req, res) => {
           operationAmount: { $exists: true, $ne: null },
         },
       ],
-    }).sort({ date: 1, investment: 1 });
+    })
+      .sort({ date: 1, investment: 1 })
+      .lean();
 
     // Generar todas las fechas desde la primera inversión hasta hoy
     const dates = [];

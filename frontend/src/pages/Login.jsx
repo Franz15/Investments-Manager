@@ -4,7 +4,7 @@ import { useUser } from '../contexts/UserContext';
 import { Lock, User, ArrowRight, AlertCircle } from 'lucide-react';
 import api from '../services/api';
 import { useTranslation } from '../contexts/TranslationContext';
-import TradeClimbLogo from '../components/Logo';
+import Logo from '../components/Logo';
 import packageJson from '../../package.json';
 
 /* ── Decorative background pattern ──────────────────────────── */
@@ -92,46 +92,26 @@ const Login = () => {
 
         {/* Logo */}
         <div className="relative z-10">
-          <TradeClimbLogo size={36} className="text-[#C9961A]" />
+          <Logo size={36} className="text-[#C9961A]" />
         </div>
 
         {/* Central brand copy */}
         <div className="relative z-10 space-y-6">
-          <div>
-            <p
-              className="text-[10px] font-semibold tracking-[0.18em] uppercase mb-4"
-              style={{ color: 'rgba(201,150,26,0.7)' }}
-            >
-              TradeClimb · Portfolio Manager
-            </p>
-            <h1
-              className="font-bold leading-tight mb-3"
-              style={{
-                fontSize: '2rem',
-                color: 'rgba(255,255,255,0.92)',
-                letterSpacing: '-0.03em',
-              }}
-            >
-              Tu cartera,
-              <br />
-              bajo control.
-            </h1>
-            <p
-              className="text-sm leading-relaxed"
-              style={{ color: 'rgba(255,255,255,0.4)', maxWidth: '280px' }}
-            >
-              Inversiones, cuentas, deudas y presupuestos en un único panel diseñado para inversores
-              serios.
-            </p>
-          </div>
+          <h1
+            className="font-bold leading-tight"
+            style={{
+              fontSize: '2rem',
+              color: 'rgba(255,255,255,0.92)',
+              letterSpacing: '-0.03em',
+            }}
+          >
+            Dinero
+            <br />y casa.
+          </h1>
 
           {/* Feature list */}
           <ul className="space-y-3">
-            {[
-              'Seguimiento de portfolio en tiempo real',
-              'Análisis de rentabilidad por activo',
-              'Control de presupuestos y previsiones',
-            ].map((feat) => (
+            {['Cuentas e inversiones', 'Movimientos y deudas', 'Limpieza'].map((feat) => (
               <li key={feat} className="flex items-center gap-3">
                 <div
                   className="w-4 h-4 rounded-full flex items-center justify-center flex-shrink-0"
@@ -152,7 +132,7 @@ const Login = () => {
 
         {/* Footer of left panel */}
         <p className="relative z-10 text-[11px]" style={{ color: 'rgba(255,255,255,0.2)' }}>
-          {new Date().getFullYear()} TradeClimb — v{packageJson.version} - preview
+          {new Date().getFullYear()} {t('sidebar.appName')} · v{packageJson.version}
         </p>
       </div>
 
@@ -163,12 +143,12 @@ const Login = () => {
         <div className="relative z-10 w-full max-w-sm">
           {/* Mobile logo */}
           <div className="flex flex-col items-center mb-10 lg:hidden">
-            <TradeClimbLogo size={40} className="text-[#C9961A] mb-4" />
+            <Logo size={40} className="text-[#C9961A] mb-4" />
             <span
               className="font-bold tracking-[0.16em] uppercase"
               style={{ fontSize: '0.8125rem', color: 'rgba(255,255,255,0.7)' }}
             >
-              Investments Manager
+              {t('sidebar.appName')}
             </span>
           </div>
 
@@ -185,7 +165,7 @@ const Login = () => {
               {t('login.title') || 'Bienvenido'}
             </h2>
             <p className="text-sm" style={{ color: 'rgba(255,255,255,0.38)' }}>
-              {t('login.subtitle') || 'Accede a tu panel de inversiones'}
+              {t('login.subtitle') || 'Introduce tu usuario y contraseña'}
             </p>
           </div>
 
@@ -211,7 +191,7 @@ const Login = () => {
                   type="text"
                   value={userId}
                   onChange={(e) => setUserId(e.target.value)}
-                  placeholder={t('login.usernamePlaceholder') || 'tu-usuario'}
+                  placeholder={t('login.usernamePlaceholder') || 'Tu usuario'}
                   autoComplete="username"
                   autoFocus
                   required
@@ -295,6 +275,7 @@ const Login = () => {
             {/* Error message */}
             {error && (
               <div
+                role="alert"
                 className="flex items-start gap-2.5 rounded-xl p-3.5 text-sm animate-slide-up"
                 style={{
                   background: 'rgba(239,68,68,0.08)',

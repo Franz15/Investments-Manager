@@ -14,14 +14,17 @@ import {
   ShieldCheck,
   ChevronDown,
   ChevronRight,
+  BrushCleaning,
 } from 'lucide-react';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, Suspense } from 'react';
+import LoadingSpinner from './LoadingSpinner';
 import { useUser } from '../contexts/UserContext';
 import { useUserColor } from '../hooks/useUserColor';
 import { useTranslation } from '../contexts/TranslationContext';
 import { useBusiness } from '../contexts/BusinessContext';
 import ThemeToggle from './ThemeToggle';
-import TradeClimbLogo from './Logo';
+import Logo from './Logo';
+import { hasModule } from '../utils/modules';
 import packageJson from '../../package.json';
 
 /* ── Sidebar design tokens — resolved via CSS vars at runtime ────
@@ -31,10 +34,10 @@ import packageJson from '../../package.json';
 const S = {
   bg: 'var(--sidebar-bg)',
   border: 'var(--sidebar-border)',
-  /* Active = user profile color */
-  activeText: 'var(--user-color-600)',
-  activeBg: 'rgba(var(--user-color-600-rgb, 201,150,26), 0.09)',
-  activeBorder: 'rgba(var(--user-color-600-rgb, 201,150,26), 0.2)',
+  /* Active: color del perfil en el icono y un tinte de fondo */
+  activeText: 'var(--tc-text-1)',
+  activeIcon: 'var(--user-color-600)',
+  activeBg: 'rgba(var(--user-color-600-rgb, 181, 135, 23), 0.16)',
   /* Rest */
   inactiveText: 'var(--sidebar-inactive)',
   hoverBg: 'var(--sidebar-hover-bg)',
@@ -75,6 +78,27 @@ const Layout = ({ children }) => {
     };
   }, [sidebarOpen]);
 
+  // Escape cierra el modal de encima: su botón de cierre o, si no tiene, el propio fondo
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      const overlay = [...document.querySelectorAll('.modal-overlay')].pop();
+      if (overlay) (overlay.querySelector('[data-modal-close]') ?? overlay).click();
+      else setSidebarOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  const [loadError, setLoadError] = useState(false);
+  useEffect(() => {
+    const onLoadError = () => setLoadError(true);
+    window.addEventListener('api:load-error', onLoadError);
+    return () => window.removeEventListener('api:load-error', onLoadError);
+  }, []);
+
+  useEffect(() => setLoadError(false), [location.pathname]);
+
   const handleLogout = () => {
     logout();
     navigate('/login');
@@ -83,8 +107,13 @@ const Layout = ({ children }) => {
   const isAdmin = currentUser?.role === 'admin' || currentUser?.id === 'javier';
   const hasPortfolioBuilderAccess =
     isAdmin || (currentUser?.permissions?.portfolioBuilder && currentUser?.id !== 'test-dca');
-  const hasFinancesAccess = isAdmin || (currentUser?.permissions?.canAccessFinances ?? true);
-  const hasBusinessesAccess = isAdmin || (currentUser?.permissions?.canAccessBusinesses ?? true);
+  const hasFinanceModule = hasModule(currentUser, 'finances');
+  const hasFinancesAccess =
+    hasFinanceModule && (isAdmin || (currentUser?.permissions?.canAccessFinances ?? true));
+  const hasBusinessesAccess =
+    hasFinanceModule && (isAdmin || (currentUser?.permissions?.canAccessBusinesses ?? true));
+  const congaItem = { name: t('sidebar.cleaning'), href: '/conga', icon: BrushCleaning };
+  const hasCongaModule = hasModule(currentUser, 'conga');
 
   /* ── Navigation groups ──────────────────────────────────────── */
   const investmentsSection = [
@@ -97,20 +126,39 @@ const Layout = ({ children }) => {
       : []),
   ];
 
-  /* Bottom nav (mobile) — 5 primary routes */
+  /* Bottom nav (mobile) — rutas principales de cada módulo */
   const bottomNavItems = [
-    { name: t('sidebar.dashboard'), href: '/', icon: LayoutDashboard },
-    { name: t('sidebar.accounts'), href: '/accounts', icon: Wallet },
-    { name: t('sidebar.investments'), href: '/investments', icon: TrendingUp },
-    ...(hasFinancesAccess
-      ? [{ name: t('sidebar.finances'), href: '/finances', icon: PiggyBank }]
-      : []),
-    { name: t('sidebar.debts'), href: '/debts', icon: AlertCircle },
+    ...(hasFinanceModule
+      ? [
+          { name: t('sidebar.dashboard'), href: '/', icon: LayoutDashboard },
+          { name: t('sidebar.accounts'), href: '/accounts', icon: Wallet },
+          { name: t('sidebar.investments'), href: '/investments', icon: TrendingUp },
+          ...(hasFinancesAccess
+            ? [{ name: t('sidebar.finances'), href: '/finances', icon: PiggyBank }]
+            : []),
+          { name: t('sidebar.debts'), href: '/debts', icon: AlertCircle },
+        ]
+      : [{ name: t('sidebar.profile'), href: '/profile', icon: User }]),
+    ...(hasCongaModule ? [congaItem] : []),
   ];
 
   /* ── Helpers ────────────────────────────────────────────────── */
   const isActive = (href) =>
     href === '/' ? location.pathname === '/' : location.pathname.startsWith(href);
+
+  const pageName =
+    [
+      ...investmentsSection,
+      { name: t('sidebar.finances'), href: '/finances' },
+      { name: t('sidebar.businesses'), href: '/businesses' },
+      congaItem,
+      { name: t('sidebar.adminAccess'), href: '/admin/access' },
+      { name: t('sidebar.profile'), href: '/profile' },
+    ].find((item) => isActive(item.href))?.name ?? '';
+
+  useEffect(() => {
+    document.title = pageName ? `${pageName} · ${t('sidebar.appName')}` : t('sidebar.appName');
+  }, [pageName]);
 
   /* ── Sidebar nav link ───────────────────────────────────────── */
   const NavLink = ({ item, collapsed, onClick }) => {
@@ -122,11 +170,11 @@ const Layout = ({ children }) => {
         to={item.href}
         onClick={onClick}
         title={collapsed ? item.name : undefined}
+        aria-current={active ? 'page' : undefined}
         className="sidebar-link"
         style={{
           color: active ? S.activeText : S.inactiveText,
           background: active ? S.activeBg : 'transparent',
-          boxShadow: active ? `inset 0 0 0 1px ${S.activeBorder}` : 'none',
           justifyContent: collapsed ? 'center' : undefined,
           paddingLeft: collapsed ? '0' : undefined,
           paddingRight: collapsed ? '0' : undefined,
@@ -146,7 +194,7 @@ const Layout = ({ children }) => {
       >
         <Icon
           strokeWidth={active ? 2.25 : 1.75}
-          style={{ color: active ? S.activeText : 'inherit' }}
+          style={{ color: active ? S.activeIcon : 'inherit' }}
           className={`flex-shrink-0 transition-all duration-150 ${
             collapsed ? 'h-5 w-5' : 'mr-2.5 h-4 w-4'
           }`}
@@ -161,12 +209,6 @@ const Layout = ({ children }) => {
         >
           {item.name}
         </span>
-        {active && !collapsed && (
-          <div
-            className="w-1 h-1 rounded-full flex-shrink-0 ml-1"
-            style={{ background: S.activeText }}
-          />
-        )}
       </Link>
     );
   };
@@ -175,24 +217,15 @@ const Layout = ({ children }) => {
   const SidebarBody = ({ collapsed, onClose }) => (
     <>
       <nav className="flex-1 overflow-y-auto" style={{ padding: collapsed ? '12px 8px' : '12px' }}>
-        {/* ---- Inversiones ---- */}
-        {!collapsed && (
-          <p className="section-title px-2 mb-1.5">{t('sidebar.investmentsSection')}</p>
-        )}
-        <div className="space-y-0.5">
-          {investmentsSection.map((item) => (
-            <NavLink key={item.href} item={item} collapsed={collapsed} onClick={onClose} />
-          ))}
-        </div>
-
-        {/* ---- Finanzas ---- (Finanzas + Negocios) */}
-        {(hasFinancesAccess || hasBusinessesAccess) && (
+        {/* ---- Módulo Finanzas ---- */}
+        {hasFinanceModule && (
           <>
-            <div className="my-3 mx-1" style={{ borderTop: `1px solid ${S.divider}` }} />
-            {!collapsed && (
-              <p className="section-title px-2 mb-1.5">{t('sidebar.financesSection')}</p>
-            )}
+            {!collapsed && <p className="section-title px-2 mb-1.5">{t('sidebar.moneySection')}</p>}
             <div className="space-y-0.5">
+              {investmentsSection.map((item) => (
+                <NavLink key={item.href} item={item} collapsed={collapsed} onClick={onClose} />
+              ))}
+
               {/* Finanzas link */}
               {hasFinancesAccess && (
                 <NavLink
@@ -241,7 +274,7 @@ const Layout = ({ children }) => {
                           <Briefcase
                             className="mr-2.5 h-4 w-4 flex-shrink-0"
                             strokeWidth={1.75}
-                            style={{ color: 'inherit' }}
+                            style={{ color: isActive('/businesses') ? S.activeIcon : 'inherit' }}
                           />
                           <span className="flex-1 text-[0.8125rem] truncate">
                             {t('sidebar.businesses')}
@@ -250,6 +283,8 @@ const Layout = ({ children }) => {
                         {/* Zona derecha: solo toggle del desplegable */}
                         <button
                           onClick={() => setBusinessesExpanded((v) => !v)}
+                          aria-label={t('sidebar.businesses')}
+                          aria-expanded={businessesExpanded}
                           className="flex items-center justify-center px-2 py-2 rounded"
                           style={{
                             color: 'inherit',
@@ -310,43 +345,37 @@ const Layout = ({ children }) => {
           </>
         )}
 
-        {/* Gestión de accesos — solo admin */}
-        {isAdmin && (
-          <>
-            <div className="my-3 mx-1" style={{ borderTop: `1px solid ${S.divider}` }} />
-            <div className="space-y-0.5">
-              <NavLink
-                item={{
-                  name: t('sidebar.adminAccess') || 'Gestión de accesos',
-                  href: '/admin/access',
-                  icon: ShieldCheck,
-                }}
-                collapsed={collapsed}
-                onClick={onClose}
-              />
-            </div>
-          </>
+        {/* ---- Módulo Casa ---- */}
+        {hasCongaModule && (
+          <div className={hasFinanceModule ? 'mt-5' : undefined}>
+            {!collapsed && <p className="section-title px-2 mb-1.5">{t('sidebar.homeSection')}</p>}
+            <NavLink item={congaItem} collapsed={collapsed} onClick={onClose} />
+          </div>
         )}
+      </nav>
 
-        {/* Usuario — siempre el último */}
-        <div className="my-3 mx-1" style={{ borderTop: `1px solid ${S.divider}` }} />
-        <div className="space-y-0.5">
+      {/* Cuenta: accesos (solo admin), perfil y salir */}
+      {currentUser && (
+        <div
+          className="space-y-0.5"
+          style={{ borderTop: `1px solid ${S.divider}`, padding: collapsed ? '12px 8px' : '12px' }}
+        >
+          {isAdmin && (
+            <NavLink
+              item={{ name: t('sidebar.adminAccess'), href: '/admin/access', icon: ShieldCheck }}
+              collapsed={collapsed}
+              onClick={onClose}
+            />
+          )}
           <NavLink
-            item={{ name: currentUser?.name || t('sidebar.profile'), href: '/profile', icon: User }}
+            item={{ name: currentUser.name || t('sidebar.profile'), href: '/profile', icon: User }}
             collapsed={collapsed}
             onClick={onClose}
           />
-        </div>
-      </nav>
-
-      {/* Logout */}
-      {currentUser && (
-        <div className="p-3" style={{ borderTop: `1px solid ${S.divider}` }}>
           <button
             onClick={handleLogout}
-            className="w-full flex items-center rounded-lg transition-all duration-150"
+            className="sidebar-link w-full"
             style={{
-              padding: collapsed ? '8px' : '8px 12px',
               color: S.inactiveText,
               justifyContent: collapsed ? 'center' : undefined,
             }}
@@ -361,12 +390,10 @@ const Layout = ({ children }) => {
             }}
           >
             <LogOut
-              className={`flex-shrink-0 ${collapsed ? 'h-4.5 w-4.5' : 'h-4 w-4'}`}
+              className={`flex-shrink-0 ${collapsed ? 'h-5 w-5' : 'mr-2.5 h-4 w-4'}`}
               strokeWidth={1.75}
             />
-            {!collapsed && (
-              <span className="ml-2.5 text-sm font-medium">{t('sidebar.logout')}</span>
-            )}
+            {!collapsed && t('sidebar.logout')}
           </button>
         </div>
       )}
@@ -418,7 +445,7 @@ const Layout = ({ children }) => {
       >
         <div
           className="absolute inset-0"
-          style={{ background: 'rgba(0,0,0,0.45)', backdropFilter: 'blur(4px)' }}
+          style={{ background: 'rgba(0,0,0,0.5)' }}
           onClick={() => setSidebarOpen(false)}
         />
         <div
@@ -437,11 +464,7 @@ const Layout = ({ children }) => {
             }}
           >
             <div className="flex items-center gap-2.5">
-              <TradeClimbLogo
-                size={22}
-                style={{ color: S.activeText }}
-                className="text-[color:var(--user-color-600)]"
-              />
+              <Logo size={22} className="text-[color:var(--user-color-600)]" />
               <span
                 className="font-semibold tracking-tight text-[0.875rem]"
                 style={{ color: 'var(--tc-text-1)' }}
@@ -450,6 +473,7 @@ const Layout = ({ children }) => {
               </span>
             </div>
             <button
+              aria-label={t('common.close')}
               onClick={() => setSidebarOpen(false)}
               className="p-1.5 rounded-lg transition-colors"
               style={{ color: S.inactiveText }}
@@ -496,7 +520,7 @@ const Layout = ({ children }) => {
               e.currentTarget.style.background = 'transparent';
             }}
           >
-            <TradeClimbLogo size={20} />
+            <Logo size={20} />
           </button>
 
           {/* App name */}
@@ -528,10 +552,7 @@ const Layout = ({ children }) => {
             className="px-4 py-2.5 flex-shrink-0"
             style={{ borderTop: `1px solid ${S.divider}` }}
           >
-            <p
-              className="text-[10px] font-medium"
-              style={{ color: 'var(--user-color-600)', opacity: 0.6 }}
-            >
+            <p className="text-xs" style={{ color: 'var(--tc-text-3)' }}>
               v{packageJson.version} · {t('sidebar.developmentVersion') || 'dev'}
             </p>
           </div>
@@ -554,6 +575,7 @@ const Layout = ({ children }) => {
           }}
         >
           <button
+            aria-label={t('sidebar.openMenu')}
             onClick={() => setSidebarOpen(true)}
             className="-ml-1 p-2 rounded-lg transition-colors"
             style={{ color: 'var(--tc-text-2)' }}
@@ -564,7 +586,23 @@ const Layout = ({ children }) => {
         </div>
 
         {/* Page content */}
-        <main className="p-4 pb-28 lg:p-6 lg:pb-8">{children}</main>
+        <main className="p-4 pb-28 lg:p-6 lg:pb-8">
+          {loadError && (
+            <div
+              role="alert"
+              className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-900/20 px-4 py-3 text-sm text-red-700 dark:text-red-300"
+            >
+              {t('common.loadError')}
+              <button
+                onClick={() => window.location.reload()}
+                className="font-semibold underline underline-offset-2"
+              >
+                {t('common.retry')}
+              </button>
+            </div>
+          )}
+          <Suspense fallback={<LoadingSpinner />}>{children}</Suspense>
+        </main>
       </div>
 
       {/* ── Mobile bottom navigation ─────────────────────────────── */}
@@ -585,16 +623,11 @@ const Layout = ({ children }) => {
               key={item.href}
               to={item.href}
               className="bottom-nav-item"
-              style={{ color: active ? 'var(--user-color-600)' : 'var(--tc-text-3)' }}
+              aria-current={active ? 'page' : undefined}
+              style={{ color: active ? 'var(--user-color-600)' : 'var(--tc-text-2)' }}
             >
-              <Icon
-                className={`transition-all duration-150 ${active ? 'scale-110' : ''}`}
-                size={20}
-                strokeWidth={active ? 2.25 : 1.75}
-              />
-              <span className="text-[10px] font-medium" style={{ opacity: active ? 1 : 0.6 }}>
-                {item.name}
-              </span>
+              <Icon size={20} strokeWidth={active ? 2.25 : 1.75} />
+              <span className="text-[10px] font-medium">{item.name}</span>
             </Link>
           );
         })}

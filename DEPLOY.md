@@ -13,6 +13,9 @@ JWT_SECRET=<openssl rand -base64 32>
 NODE_ENV=production
 FRONTEND_URL=https://<tu-frontend>.vercel.app
 
+# Conga (puente con el add-on conga6090-ha; sin token no se admite ningún agente)
+CONGA_AGENT_TOKEN=<openssl rand -hex 32>
+
 # Enable Banking (ver ENABLE_BANKING.md §7)
 EB_APP_ID=...
 EB_PRIVATE_KEY_BASE64=...
@@ -22,6 +25,8 @@ EB_ENC_KEY=<openssl rand -hex 32>
 
 - URL pública: Settings → Domains → Generate Domain.
 - Verificación: `https://<backend>.railway.app/api/health` → `{"status":"OK", ...}`.
+
+En el add-on conga6090-ha: `remote_ws_url: wss://<backend>.railway.app/api/conga/agent` y `remote_token` con el mismo valor que `CONGA_AGENT_TOKEN`.
 
 ## Frontend (Vercel)
 
