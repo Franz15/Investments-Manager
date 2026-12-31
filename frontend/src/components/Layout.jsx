@@ -14,6 +14,7 @@ import {
   ShieldCheck,
   ChevronDown,
   ChevronRight,
+  BrushCleaning,
 } from 'lucide-react';
 import { useState, useEffect, Suspense } from 'react';
 import LoadingSpinner from './LoadingSpinner';
@@ -22,7 +23,8 @@ import { useUserColor } from '../hooks/useUserColor';
 import { useTranslation } from '../contexts/TranslationContext';
 import { useBusiness } from '../contexts/BusinessContext';
 import ThemeToggle from './ThemeToggle';
-import TradeClimbLogo from './Logo';
+import Logo from './Logo';
+import { hasModule } from '../utils/modules';
 import packageJson from '../../package.json';
 
 /* ── Sidebar design tokens — resolved via CSS vars at runtime ────
@@ -105,8 +107,13 @@ const Layout = ({ children }) => {
   const isAdmin = currentUser?.role === 'admin' || currentUser?.id === 'javier';
   const hasPortfolioBuilderAccess =
     isAdmin || (currentUser?.permissions?.portfolioBuilder && currentUser?.id !== 'test-dca');
-  const hasFinancesAccess = isAdmin || (currentUser?.permissions?.canAccessFinances ?? true);
-  const hasBusinessesAccess = isAdmin || (currentUser?.permissions?.canAccessBusinesses ?? true);
+  const hasFinanceModule = hasModule(currentUser, 'finances');
+  const hasFinancesAccess =
+    hasFinanceModule && (isAdmin || (currentUser?.permissions?.canAccessFinances ?? true));
+  const hasBusinessesAccess =
+    hasFinanceModule && (isAdmin || (currentUser?.permissions?.canAccessBusinesses ?? true));
+  const congaItem = { name: t('sidebar.cleaning'), href: '/conga', icon: BrushCleaning };
+  const hasCongaModule = hasModule(currentUser, 'conga');
 
   /* ── Navigation groups ──────────────────────────────────────── */
   const investmentsSection = [
@@ -119,15 +126,20 @@ const Layout = ({ children }) => {
       : []),
   ];
 
-  /* Bottom nav (mobile) — 5 primary routes */
+  /* Bottom nav (mobile) — rutas principales de cada módulo */
   const bottomNavItems = [
-    { name: t('sidebar.dashboard'), href: '/', icon: LayoutDashboard },
-    { name: t('sidebar.accounts'), href: '/accounts', icon: Wallet },
-    { name: t('sidebar.investments'), href: '/investments', icon: TrendingUp },
-    ...(hasFinancesAccess
-      ? [{ name: t('sidebar.finances'), href: '/finances', icon: PiggyBank }]
-      : []),
-    { name: t('sidebar.debts'), href: '/debts', icon: AlertCircle },
+    ...(hasFinanceModule
+      ? [
+          { name: t('sidebar.dashboard'), href: '/', icon: LayoutDashboard },
+          { name: t('sidebar.accounts'), href: '/accounts', icon: Wallet },
+          { name: t('sidebar.investments'), href: '/investments', icon: TrendingUp },
+          ...(hasFinancesAccess
+            ? [{ name: t('sidebar.finances'), href: '/finances', icon: PiggyBank }]
+            : []),
+          { name: t('sidebar.debts'), href: '/debts', icon: AlertCircle },
+        ]
+      : [{ name: t('sidebar.profile'), href: '/profile', icon: User }]),
+    ...(hasCongaModule ? [congaItem] : []),
   ];
 
   /* ── Helpers ────────────────────────────────────────────────── */
@@ -139,6 +151,7 @@ const Layout = ({ children }) => {
       ...investmentsSection,
       { name: t('sidebar.finances'), href: '/finances' },
       { name: t('sidebar.businesses'), href: '/businesses' },
+      congaItem,
       { name: t('sidebar.adminAccess'), href: '/admin/access' },
       { name: t('sidebar.profile'), href: '/profile' },
     ].find((item) => isActive(item.href))?.name ?? '';
@@ -204,24 +217,15 @@ const Layout = ({ children }) => {
   const SidebarBody = ({ collapsed, onClose }) => (
     <>
       <nav className="flex-1 overflow-y-auto" style={{ padding: collapsed ? '12px 8px' : '12px' }}>
-        {/* ---- Inversiones ---- */}
-        {!collapsed && (
-          <p className="section-title px-2 mb-1.5">{t('sidebar.investmentsSection')}</p>
-        )}
-        <div className="space-y-0.5">
-          {investmentsSection.map((item) => (
-            <NavLink key={item.href} item={item} collapsed={collapsed} onClick={onClose} />
-          ))}
-        </div>
-
-        {/* ---- Finanzas ---- (Finanzas + Negocios) */}
-        {(hasFinancesAccess || hasBusinessesAccess) && (
+        {/* ---- Módulo Finanzas ---- */}
+        {hasFinanceModule && (
           <>
-            <div className="my-3 mx-1" style={{ borderTop: `1px solid ${S.divider}` }} />
-            {!collapsed && (
-              <p className="section-title px-2 mb-1.5">{t('sidebar.financesSection')}</p>
-            )}
+            {!collapsed && <p className="section-title px-2 mb-1.5">{t('sidebar.moneySection')}</p>}
             <div className="space-y-0.5">
+              {investmentsSection.map((item) => (
+                <NavLink key={item.href} item={item} collapsed={collapsed} onClick={onClose} />
+              ))}
+
               {/* Finanzas link */}
               {hasFinancesAccess && (
                 <NavLink
@@ -341,43 +345,37 @@ const Layout = ({ children }) => {
           </>
         )}
 
-        {/* Gestión de accesos — solo admin */}
-        {isAdmin && (
-          <>
-            <div className="my-3 mx-1" style={{ borderTop: `1px solid ${S.divider}` }} />
-            <div className="space-y-0.5">
-              <NavLink
-                item={{
-                  name: t('sidebar.adminAccess') || 'Gestión de accesos',
-                  href: '/admin/access',
-                  icon: ShieldCheck,
-                }}
-                collapsed={collapsed}
-                onClick={onClose}
-              />
-            </div>
-          </>
+        {/* ---- Módulo Casa ---- */}
+        {hasCongaModule && (
+          <div className={hasFinanceModule ? 'mt-5' : undefined}>
+            {!collapsed && <p className="section-title px-2 mb-1.5">{t('sidebar.homeSection')}</p>}
+            <NavLink item={congaItem} collapsed={collapsed} onClick={onClose} />
+          </div>
         )}
+      </nav>
 
-        {/* Usuario — siempre el último */}
-        <div className="my-3 mx-1" style={{ borderTop: `1px solid ${S.divider}` }} />
-        <div className="space-y-0.5">
+      {/* Cuenta: accesos (solo admin), perfil y salir */}
+      {currentUser && (
+        <div
+          className="space-y-0.5"
+          style={{ borderTop: `1px solid ${S.divider}`, padding: collapsed ? '12px 8px' : '12px' }}
+        >
+          {isAdmin && (
+            <NavLink
+              item={{ name: t('sidebar.adminAccess'), href: '/admin/access', icon: ShieldCheck }}
+              collapsed={collapsed}
+              onClick={onClose}
+            />
+          )}
           <NavLink
-            item={{ name: currentUser?.name || t('sidebar.profile'), href: '/profile', icon: User }}
+            item={{ name: currentUser.name || t('sidebar.profile'), href: '/profile', icon: User }}
             collapsed={collapsed}
             onClick={onClose}
           />
-        </div>
-      </nav>
-
-      {/* Logout */}
-      {currentUser && (
-        <div className="p-3" style={{ borderTop: `1px solid ${S.divider}` }}>
           <button
             onClick={handleLogout}
-            className="w-full flex items-center rounded-lg transition-all duration-150"
+            className="sidebar-link w-full"
             style={{
-              padding: collapsed ? '8px' : '8px 12px',
               color: S.inactiveText,
               justifyContent: collapsed ? 'center' : undefined,
             }}
@@ -392,12 +390,10 @@ const Layout = ({ children }) => {
             }}
           >
             <LogOut
-              className={`flex-shrink-0 ${collapsed ? 'h-4.5 w-4.5' : 'h-4 w-4'}`}
+              className={`flex-shrink-0 ${collapsed ? 'h-5 w-5' : 'mr-2.5 h-4 w-4'}`}
               strokeWidth={1.75}
             />
-            {!collapsed && (
-              <span className="ml-2.5 text-sm font-medium">{t('sidebar.logout')}</span>
-            )}
+            {!collapsed && t('sidebar.logout')}
           </button>
         </div>
       )}
@@ -468,7 +464,7 @@ const Layout = ({ children }) => {
             }}
           >
             <div className="flex items-center gap-2.5">
-              <TradeClimbLogo size={22} className="text-[color:var(--user-color-600)]" />
+              <Logo size={22} className="text-[color:var(--user-color-600)]" />
               <span
                 className="font-semibold tracking-tight text-[0.875rem]"
                 style={{ color: 'var(--tc-text-1)' }}
@@ -524,7 +520,7 @@ const Layout = ({ children }) => {
               e.currentTarget.style.background = 'transparent';
             }}
           >
-            <TradeClimbLogo size={20} />
+            <Logo size={20} />
           </button>
 
           {/* App name */}

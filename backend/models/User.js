@@ -43,6 +43,12 @@ const userSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    // Módulos del hub a los que entra. Los admin entran a todos.
+    modules: {
+      type: [String],
+      enum: ['finances', 'conga'],
+      default: ['finances'],
+    },
     // Permisos específicos por funcionalidad
     permissions: {
       portfolioBuilder: {

@@ -45,9 +45,9 @@ api.interceptors.response.use(
   (error) => {
     const status = error.response?.status;
     const message = error.response?.data?.message;
+    // Un 403 por permisos (módulo, admin) no cierra la sesión; solo el token inválido
     const isAuthError =
       status === 401 ||
-      status === 403 ||
       message === 'Token de acceso requerido' ||
       message === 'Token inválido o expirado';
 

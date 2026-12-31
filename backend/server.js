@@ -25,7 +25,9 @@ import recurringTransactionRoutes from './routes/recurringTransactionRoutes.js';
 import manualAssetRoutes from './routes/manualAssetRoutes.js';
 import bankConnectionRoutes from './routes/bankConnectionRoutes.js';
 import { startScheduler } from './scheduler/recurringScheduler.js';
-import { authenticateToken } from './middleware/authMiddleware.js';
+import congaRoutes from './routes/congaRoutes.js';
+import { attachCongaAgent } from './services/congaBridge.js';
+import { financeGate, moduleGate } from './middleware/moduleMiddleware.js';
 
 dotenv.config();
 // .env.local overrides .env — used for local dev (e.g. bypass mongodb+srv DNS)
@@ -82,7 +84,7 @@ app.use(express.urlencoded({ extended: true }));
 
 // Recibos y facturas: privados, solo con token (FEAT-28).
 // sendFile con `root` resuelve la ruta y bloquea path traversal (../).
-app.get('/uploads/*', authenticateToken, (req, res) => {
+app.get('/uploads/*', financeGate, (req, res) => {
   let relative;
   try {
     relative = decodeURIComponent(req.path.replace(/^\/uploads\//, ''));
@@ -95,6 +97,8 @@ app.get('/uploads/*', authenticateToken, (req, res) => {
 });
 
 // Routes
+app.use('/api', moduleGate);
+app.use('/api/conga', congaRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/accounts', accountRoutes);
 app.use('/api/subaccounts', subAccountRoutes);
@@ -143,10 +147,11 @@ mongoose
     const dbName = mongoose.connection.db?.databaseName || 'unknown';
     console.log('MongoDB conectado correctamente');
     console.log(`Base de datos: ${dbName}`);
-    app.listen(PORT, () => {
+    const server = app.listen(PORT, () => {
       console.log(`Servidor corriendo en http://localhost:${PORT}`);
       startScheduler();
     });
+    attachCongaAgent(server);
   })
   .catch((error) => {
     console.error('Error conectando a MongoDB:', error);

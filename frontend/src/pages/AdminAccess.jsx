@@ -3,6 +3,7 @@ import { ShieldCheck, Loader2, Lock, Clock, Trash2 } from 'lucide-react';
 import api from '../services/api';
 import { useTranslation } from '../contexts/TranslationContext';
 import { useUser } from '../contexts/UserContext';
+import ToggleChip from '../components/ToggleChip';
 
 /**
  * Formatea una fecha como tiempo relativo (ej: "hace 2 horas", "hace 3 días")
@@ -56,6 +57,29 @@ const Toggle = ({ on, disabled, onClick }) => (
   />
 );
 
+const EMPTY_USER = { id: '', name: '', password: '', modules: ['conga'] };
+const MODULE_LABELS = { finances: 'adminAccess.moduleFinances', conga: 'adminAccess.moduleConga' };
+
+const withModule = (modules, name, on) =>
+  on ? [...new Set([...modules, name])] : modules.filter((m) => m !== name);
+
+const ModuleChips = ({ modules, disabled, onChange }) => {
+  const { t } = useTranslation();
+  return (
+    <div className="flex flex-wrap gap-2">
+      {Object.entries(MODULE_LABELS).map(([name, label]) => (
+        <ToggleChip
+          key={name}
+          label={t(label)}
+          checked={modules.includes(name)}
+          disabled={disabled}
+          onChange={(on) => onChange(withModule(modules, name, on))}
+        />
+      ))}
+    </div>
+  );
+};
+
 const AdminAccess = () => {
   const { t } = useTranslation();
   const { currentUser } = useUser();
@@ -82,6 +106,39 @@ const AdminAccess = () => {
       })
       .finally(() => setLoading(false));
   }, []);
+
+  const [newUser, setNewUser] = useState(EMPTY_USER);
+  const [creating, setCreating] = useState(false);
+
+  const handleModules = async (user, modules) => {
+    setSavingUserId(user.id);
+    setError(null);
+    try {
+      const res = await api.patch(`/users/${user.id}/permissions`, { permissions: { modules } });
+      setUsers((prev) => prev.map((u) => (u.id === res.data.id ? { ...u, ...res.data } : u)));
+    } catch (err) {
+      setError(
+        err.response?.data?.message || 'No se han podido actualizar los permisos del usuario.'
+      );
+    } finally {
+      setSavingUserId(null);
+    }
+  };
+
+  const handleCreateUser = async (e) => {
+    e.preventDefault();
+    setCreating(true);
+    setError(null);
+    try {
+      const res = await api.post('/users', newUser);
+      setUsers((prev) => [...prev, res.data]);
+      setNewUser(EMPTY_USER);
+    } catch (err) {
+      setError(err.response?.data?.message || t('adminAccess.newUserError'));
+    } finally {
+      setCreating(false);
+    }
+  };
 
   const handleTogglePortfolioBuilder = async (user) => {
     const newValue = !user.permissions?.portfolioBuilder;
@@ -358,6 +415,15 @@ const AdminAccess = () => {
                             : t('adminAccess.lastLoginNever') || 'Nunca'}
                         </span>
                       </div>
+                      {!isSelf && user.role !== 'admin' && (
+                        <div className="mt-2">
+                          <ModuleChips
+                            modules={user.modules ?? ['finances']}
+                            disabled={savingUserId === user.id}
+                            onChange={(modules) => handleModules(user, modules)}
+                          />
+                        </div>
+                      )}
                     </div>
 
                     {isSelf ? (
@@ -473,6 +539,13 @@ const AdminAccess = () => {
                           : t('adminAccess.roleUser') || 'usuario'}
                       </span>
                     </div>
+                    {!isSelf && user.role !== 'admin' && (
+                      <ModuleChips
+                        modules={user.modules ?? ['finances']}
+                        disabled={savingUserId === user.id}
+                        onChange={(modules) => handleModules(user, modules)}
+                      />
+                    )}
                     {!isSelf && (
                       <div className="grid grid-cols-2 gap-x-4 gap-y-3">
                         {[
@@ -555,6 +628,49 @@ const AdminAccess = () => {
             )}
           </div>
         </div>
+
+        <form onSubmit={handleCreateUser} className="card space-y-3">
+          <h2 className="text-base font-semibold">{t('adminAccess.newUser')}</h2>
+          <div className="grid gap-3 md:grid-cols-3">
+            {[
+              ['id', 'adminAccess.newUserId', { pattern: '[a-z0-9_\\-]{2,32}' }],
+              ['name', 'adminAccess.newUserName', {}],
+              [
+                'password',
+                'adminAccess.newUserPassword',
+                { type: 'password', minLength: 8, autoComplete: 'new-password' },
+              ],
+            ].map(([key, label, props]) => (
+              <label key={key} className="text-sm">
+                {t(label)}
+                <input
+                  {...props}
+                  required
+                  className="input-field mt-1"
+                  value={newUser[key]}
+                  onChange={(e) =>
+                    setNewUser((u) => ({
+                      ...u,
+                      [key]: key === 'id' ? e.target.value.toLowerCase() : e.target.value,
+                    }))
+                  }
+                />
+              </label>
+            ))}
+          </div>
+          <ModuleChips
+            modules={newUser.modules}
+            disabled={creating}
+            onChange={(modules) => setNewUser((u) => ({ ...u, modules }))}
+          />
+          <button
+            type="submit"
+            className="btn-primary"
+            disabled={creating || !newUser.modules.length}
+          >
+            {t('adminAccess.newUserSubmit')}
+          </button>
+        </form>
       </div>
     </div>
   );

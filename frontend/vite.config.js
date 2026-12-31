@@ -9,9 +9,9 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['apple-touch-icon.png', 'favicon-32x32.png'],
       manifest: {
-        name: 'Investments Manager',
-        short_name: 'Investments',
-        description: 'Gestor de inversiones y finanzas personales',
+        name: 'Lar',
+        short_name: 'Lar',
+        description: 'Hub personal: finanzas y casa',
         lang: 'es',
         theme_color: '#0a0a0c',
         background_color: '#0a0a0c',
