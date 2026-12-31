@@ -447,7 +447,7 @@ const Conga = () => {
   const details = offline
     ? []
     : [
-        inProgress && st.repeat_clean === 1 && t('conga.secondPass'),
+        inProgress && snap.second_pass && t('conga.secondPass'),
         inProgress && `${formatArea(st.area)} en ${st.clean_time ?? 0} min`,
         st.battery != null &&
           `${st.battery} %${st.charging && st.battery < 100 ? ` ${t('conga.charging')}` : ''}`,

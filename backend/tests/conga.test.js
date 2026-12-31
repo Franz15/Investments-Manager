@@ -160,7 +160,7 @@ describe('puente WebSocket', () => {
     const cleaning = (repeat) =>
       event('state', { state: { state: 'cleaning', repeat_clean: repeat } });
     const pose = (...point) => event('pose', { robot: {}, trail: [point] });
-    const second = async () => (await (await call('robot', '/api/conga/map')).json()).second;
+    const map = async () => (await call('robot', '/api/conga/map')).json();
 
     cleaning(0);
     pose(1, 1);
@@ -171,15 +171,19 @@ describe('puente WebSocket', () => {
     cleaning(1);
     pose(3, 3);
     await vi.waitFor(async () =>
-      expect(await second()).toEqual([
+      expect((await map()).second).toEqual([
         [2, 2],
         [3, 3],
       ])
     );
 
-    event('state', { state: { state: 'docked', repeat_clean: 0 } });
-    cleaning(0);
-    await vi.waitFor(async () => expect(await second()).toEqual([]));
+    // El aviso de segunda pasada se queda puesto hasta que el robot manda el siguiente estado
+    event('state', { state: { state: 'docked', repeat_clean: 1 } });
+    cleaning(1);
+    pose(4, 4);
+    await vi.waitFor(async () => expect((await map()).trail).toEqual([[4, 4]]));
+    expect((await map()).second).toEqual([]);
+    expect(getState().second_pass).toBe(false);
     ws.close();
     await until(() => !getState().relay_online);
   });

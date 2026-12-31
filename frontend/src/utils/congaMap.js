@@ -144,6 +144,25 @@ export const traceRegion = (width, height, inside, tolerance = 0.71) => {
   return loops;
 };
 
+/**
+ * Tramos del recorrido que han limpiado, según `cleanedAt`. Fuera quedan los desplazamientos,
+ * salvo los últimos puntos: el mapa puede llegar algo después que la posición.
+ */
+export const cleanedRuns = (points, cleanedAt, lag = 15) => {
+  const runs = [];
+  let lastCleaned = -Infinity;
+  let previous = -Infinity;
+  points.forEach((point, i) => {
+    const cleaned = cleanedAt(point);
+    if (cleaned) lastCleaned = i;
+    if (!cleaned && (i < points.length - lag || i - lastCleaned > lag)) return;
+    if (previous === i - 1) runs.at(-1).push(point);
+    else runs.push([point]);
+    previous = i;
+  });
+  return runs;
+};
+
 const toPath = (loops) => {
   const path = new Path2D();
   for (const loop of loops) {
@@ -381,20 +400,28 @@ export class MapCanvas {
         : colors.rooms[id % colors.rooms.length];
       ctx.fill(shape, 'evenodd');
     }
-    if (this.shapes.cleaned) {
-      ctx.fillStyle = `${done}4d`;
-      ctx.fill(this.shapes.cleaned, 'evenodd');
-    }
-
-    if (this.second.length > 1) {
+    // Lo limpio, como un trazo del ancho del robot; la segunda pasada, encima y más intensa
+    const swath = (runs, alpha) => {
       ctx.save();
       ctx.clip(this.shapes.house, 'evenodd');
-      line(this.second.map((point) => this.worldToCell(point)));
-      ctx.strokeStyle = `${done}80`;
+      ctx.beginPath();
+      for (const run of runs) {
+        run.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+      }
+      ctx.strokeStyle = `${done}${alpha}`;
       ctx.lineWidth = ROBOT_WIDTH / this.map.world.res;
       ctx.stroke();
       ctx.restore();
+    };
+    const toCells = (points) => points.map((point) => this.worldToCell(point));
+    if (this.trail.length > 1) {
+      const runs = cleanedRuns(toCells(this.trail), (point) => this._cleanedAt(point));
+      swath(runs, '4d');
+    } else if (this.shapes.cleaned) {
+      ctx.fillStyle = `${done}4d`;
+      ctx.fill(this.shapes.cleaned, 'evenodd');
     }
+    if (this.second.length > 1) swath([toCells(this.second)], '80');
 
     // Zonas guardadas en el robot: 301 sin fregar, 201 de limpieza (doble pasada), resto prohibidas
     for (const zone of this.map.stored_zones || []) {
@@ -516,6 +543,18 @@ export class MapCanvas {
       (e.clientX - rect.left - this.ox) / this.scale,
       (e.clientY - rect.top - this.oy) / this.scale,
     ];
+  }
+
+  // Con una casilla de margen: el robot no las marca todas
+  _cleanedAt([cx, cy]) {
+    // Sin habitaciones el robot no marca lo limpio: vale todo el recorrido
+    if (!this.rooms().length) return true;
+    for (let y = Math.floor(cy) - 1; y <= cy + 1; y++) {
+      for (let x = Math.floor(cx) - 1; x <= cx + 1; x++) {
+        if (x >= 0 && x < this.gw && isCleaned(this.grid[y * this.gw + x] ?? 0)) return true;
+      }
+    }
+    return false;
   }
 
   _roomAt([cx, cy]) {

@@ -15,9 +15,15 @@ let agent = null;
 let snapshot = null;
 let mapPayload = EMPTY_MAP;
 let second = []; // puntos (en metros) por los que ha dado la segunda pasada
+let firstPassSeen = true;
+let secondPass = false;
 const pending = new Map(); // id → { resolve, timer }
 
-export const getState = () => ({ ...snapshot, relay_online: agent !== null });
+export const getState = () => ({
+  ...snapshot,
+  second_pass: secondPass,
+  relay_online: agent !== null,
+});
 export const getMap = () => ({ ...mapPayload, second });
 
 const publish = (event, data) => bus.emit('event', event, data);
@@ -52,14 +58,21 @@ export const sendAction = (action, payload = {}, timeoutMs = 10_000) =>
 
 const setSnapshot = (next) => {
   const before = snapshot?.state?.state;
-  if (next?.state?.state === 'cleaning' && !['cleaning', 'paused'].includes(before)) second = [];
+  const { state, repeat_clean: repeat } = next?.state ?? {};
+  const active = state === 'cleaning' || state === 'paused';
+  if (state === 'cleaning' && before !== 'cleaning' && before !== 'paused') {
+    second = [];
+    // El robot puede arrancar con el aviso de la limpieza anterior: no vale hasta ver una primera
+    firstPassSeen = before === undefined;
+  }
+  if (active && repeat !== 1) firstPassSeen = true;
+  secondPass = active && repeat === 1 && firstPassSeen;
   snapshot = next;
 };
 
 const trackSecondPass = (trail) => {
-  const { state, repeat_clean: repeat } = snapshot?.state ?? {};
   const point = trail?.at(-1);
-  if (state !== 'cleaning' || repeat !== 1 || !point) return;
+  if (!secondPass || snapshot.state.state !== 'cleaning' || !point) return;
   const last = second.at(-1);
   if (last && Math.abs(point[0] - last[0]) + Math.abs(point[1] - last[1]) < 0.08) return;
   second.push(point);

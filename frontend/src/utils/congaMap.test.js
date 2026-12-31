@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { traceRegion, vacuumColor } from './congaMap.js';
+import { cleanedRuns, traceRegion, vacuumColor } from './congaMap.js';
 
 const trace = (rows) => {
   const width = rows[0].length;
@@ -69,4 +69,19 @@ test('lo aspirado no se confunde con el azul de lo fregado', () => {
   for (const other of ['#c9961a', '#ec4899', '#10b981', '#ef4444', '#84cc16', '#6b7280']) {
     assert.equal(vacuumColor(other, mop), other);
   }
+});
+
+test('el trazo de lo limpio deja fuera los desplazamientos', () => {
+  const points = Array.from({ length: 100 }, (_, x) => [x, 0]);
+  const cleaned = ([x]) => (x >= 20 && x < 40) || (x >= 60 && x < 95);
+  const spans = (runs) => runs.map((run) => [run[0][0], run.at(-1)[0]]);
+  // El segundo tramo llega hasta el robot aunque el mapa aún no lo marque
+  assert.deepEqual(spans(cleanedRuns(points, cleaned)), [
+    [20, 39],
+    [60, 99],
+  ]);
+  assert.deepEqual(
+    cleanedRuns(points, () => false),
+    []
+  );
 });
