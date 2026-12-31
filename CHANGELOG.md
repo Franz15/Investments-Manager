@@ -4,20 +4,23 @@
 
 ### Novedades
 
-- La app se llama Lar y se divide en Dinero y Casa, con acceso por usuario (FEAT-45)
-- Limpieza: la Conga, desde cualquier sitio, con plano en vivo, zonas, horarios, recambios e historial (FEAT-45, FEAT-46)
-- Secciones con nombres nuevos: Resumen, Carteras, Movimientos y Accesos (FEAT-46)
-- Carteras: comparar con tus inversiones, repartir una aportación y guardar varias (FEAT-44)
-- Rediseño de la interfaz (FEAT-43)
+- Rediseño de la interfaz: paleta neutra, IBM Plex Sans, Dashboard en tres paneles (patrimonio, rentabilidad y deuda) y color de acento del perfil en toda la app (FEAT-43)
+- Portfolio Builder: comparar con las inversiones reales (por ISIN, por tipo o a mano), repartir una aportación sin vender y guardar varias carteras (FEAT-44)
+- La app pasa a llamarse Lar, con módulos Dinero y Casa y permisos por usuario; 403 en las rutas de finanzas para quien solo tenga Casa (FEAT-45)
+- Alta de usuarios desde el panel de administración (FEAT-45)
+- Conga remota: puente WebSocket con el add-on conga6090-ha y vista `/conga` (FEAT-45)
+- Limpieza: plano vectorial con zoom, zonas, horarios, recambios e historial; color según agua y segunda pasada (FEAT-46)
+- Secciones renombradas: Dashboard a Resumen, Portfolio Builder a Carteras, Finanzas a Movimientos y Gestión de accesos a Accesos (FEAT-46)
 
 ### Mejoras
 
-- Carga más rápida (FEAT-43)
+- Cada página se descarga al abrirla: la carga inicial baja de 381 a 228 KB (FEAT-43)
+- Rentabilidad sin llamar a Yahoo Finance y valor de la cartera por agregación, sin cargar todo el historial (FEAT-43)
 
 ### Arreglos
 
-- Carteras muestra y guarda bien los fondos (FIX-42)
-- Vuelve la pantalla de entrada anterior, y el icono de carga gira siempre (FIX-43)
+- Portfolio Builder guarda los fondos de RV al añadirlos o quitarlos, admite pesos decimales y muestra los errores al guardar (FIX-42)
+- Recupera el login anterior y el giro del loader con las animaciones del sistema desactivadas (FIX-43)
 
 ## 0.3.7.1 (2026-12-20)
 
