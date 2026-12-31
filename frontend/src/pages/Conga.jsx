@@ -468,6 +468,22 @@ const Conga = () => {
       : names.join(', ');
   };
   const history = snap?.history ?? [];
+  // Las limpiezas anteriores a la 0.3.0 del add-on no traen detalles
+  const historyDetails = (h) => {
+    const water = (h.water ?? []).filter((level) => level !== 'Off');
+    const names = (levels, labels) =>
+      levels.map((level) => t(`${labels}.${level}`).toLowerCase()).join(' / ');
+    return [
+      h.rooms?.length > 1 && h.rooms.length === rooms.length
+        ? t('conga.orders.wholeHouse')
+        : h.rooms?.join(', '),
+      h.fan?.length > 0 && `${t('conga.fan')} ${names(h.fan, 'conga.fanLevels')}`,
+      water.length > 0 && `${t('conga.water')} ${names(water, 'conga.waterLevels')}`,
+      h.passes === 2 && t('conga.twice'),
+    ]
+      .filter(Boolean)
+      .join(' · ');
+  };
 
   return (
     <div className="space-y-6">
@@ -777,8 +793,8 @@ const Conga = () => {
             <li key={h.id} className="grid grid-cols-[1fr_auto_4rem] gap-3 py-2.5 text-sm">
               <span className="truncate">
                 {formatDate(h.ts, {
-                  day: 'numeric',
-                  month: 'short',
+                  day: '2-digit',
+                  month: '2-digit',
                   hour: '2-digit',
                   minute: '2-digit',
                 })}
@@ -787,6 +803,9 @@ const Conga = () => {
               <span className="text-right text-gray-500 dark:text-gray-400">
                 {h.duration_min ?? 0} min
               </span>
+              {historyDetails(h) && (
+                <span className={`${MUTED} col-span-3 -mt-2`}>{historyDetails(h)}</span>
+              )}
             </li>
           ))}
         </List>
