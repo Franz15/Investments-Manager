@@ -55,8 +55,8 @@
     "developmentVersion": "Desenvolupament en curs",
     "adminAccess": "Gestió d'accessos",
     "homeSection": "Casa",
-    "conga": "Conga",
-    "financesSection": "Finances"
+    "cleaning": "Neteja",
+    "moneySection": "Diners"
   },
   "finances": {
     "title": "Finances",
@@ -1158,8 +1158,8 @@
     "forbiddenDescription": "No tens permisos suficients per gestionar accessos.",
     "title": "Gestió d'accessos",
     "subtitle": "Activa o desactiva l'accés a les diferents parts de l'aplicació per a cada usuari.",
-    "moduleFinances": "Mòdul Finances",
-    "moduleConga": "Mòdul Conga",
+    "moduleFinances": "Mòdul Diners",
+    "moduleConga": "Mòdul Casa",
     "newUser": "Nou usuari",
     "newUserId": "Usuari",
     "newUserName": "Nom",
@@ -1189,5 +1189,168 @@
     "lastLogin": "Última connexió",
     "lastLoginNever": "Mai",
     "lastLoginAgo": "fa {time}"
+  },
+  "conga": {
+    "newMap": {
+      "title": "Mapa nou sense desar",
+      "discard": "Descartar",
+      "discardConfirm": "Vols descartar el mapa? No es pot desfer."
+    },
+    "kinds": {
+      "vacuum": "Aspirat",
+      "mop": "Fregat",
+      "both": "Aspirat i fregat"
+    },
+    "title": "Neteja",
+    "tabs": {
+      "map": "Mapa",
+      "orders": "Horaris",
+      "consumables": "Recanvis",
+      "history": "Historial"
+    },
+    "status": "Estat",
+    "battery": "Bateria",
+    "charging": "carregant",
+    "current": "Aquesta neteja",
+    "last": "Última neteja",
+    "none": "Cap",
+    "states": {
+      "docked": "A la base",
+      "cleaning": "Netejant",
+      "mapping": "Mapejant",
+      "paused": "En pausa",
+      "returning": "Tornant a la base",
+      "idle": "En espera",
+      "error": "Error",
+      "unknown": "Connectant...",
+      "cleaningRoom": "Netejant {room}"
+    },
+    "offline": {
+      "server": "Sense connexió",
+      "relay": "Raspberry desconnectada",
+      "robot": "Robot desconnectat"
+    },
+    "map": {
+      "label": "Mapa de la casa",
+      "fit": "Centrar el mapa",
+      "zone": "Zona",
+      "zoneCancel": "Treure",
+      "zoneHint": "Arrossega per marcar",
+      "waiting": "Carregant mapa...",
+      "empty": "Sense mapa",
+      "noActive": "Sense mapa actiu"
+    },
+    "rooms": "Habitacions",
+    "actions": {
+      "pause": "Pausar",
+      "resume": "Reprendre",
+      "zone": "Netejar zona",
+      "all": "Netejar-ho tot",
+      "one": "Netejar 1 habitació",
+      "many": "Netejar {count} habitacions",
+      "home": "A la base",
+      "locate": "Localitzar"
+    },
+    "fan": "Succió",
+    "water": "Aigua",
+    "twice": "Dues passades",
+    "fanLevels": {
+      "Off": "Apagada",
+      "Eco": "Eco",
+      "Normal": "Normal",
+      "Turbo": "Turbo"
+    },
+    "waterLevels": {
+      "Off": "Sense aigua",
+      "Bajo": "Baixa",
+      "Medio": "Mitjana",
+      "Alto": "Alta"
+    },
+    "days": ["Dl", "Dt", "Dc", "Dj", "Dv", "Ds", "Dg"],
+    "orders": {
+      "new": "Nou horari",
+      "edit": "Editar horari",
+      "empty": "Sense horaris",
+      "name": "Nom",
+      "time": "Hora",
+      "days": "Dies",
+      "defaultName": "Neteja",
+      "wholeHouse": "Tota la casa",
+      "daily": "Cada dia",
+      "weekdays": "De dilluns a divendres",
+      "once": "Una vegada",
+      "enable": "Activar {name}",
+      "deleteConfirm": "Vols eliminar aquest horari?"
+    },
+    "consumables": {
+      "main_brush": "Raspall central",
+      "side_brush": "Raspall lateral",
+      "filter": "Filtre HEPA",
+      "dishcloth": "Mopa",
+      "left": "Queden {left} h",
+      "reset": "Posar a zero",
+      "resetConfirm": "Vols posar a zero {name}?",
+      "empty": "Sense dades"
+    },
+    "history": {
+      "empty": "Sense neteges"
+    },
+    "notices": {
+      "sent": "Enviat",
+      "saved": "Desat",
+      "deleted": "Eliminat",
+      "error": "No s'ha pogut fer",
+      "offline": "Sense connexió",
+      "timeout": "Sense resposta"
+    },
+    "faults": {
+      "500": "Làser bloquejat: retira el que l'obstrueix",
+      "501": "Roda a l'aire: posa el robot a terra",
+      "502": "Bateria baixa: carrega el robot",
+      "503": "Posa el dipòsit de brutícia i el filtre HEPA",
+      "504": "Camp magnètic fort: canvia el robot de lloc",
+      "505": "Treu els obstacles del costat de la base i torna-ho a provar",
+      "506": "Neteja els sensors anticol·lisió i torna-ho a provar",
+      "507": "No s'ha pogut tornar a situar: tria un recorregut més curt",
+      "508": "Posa el robot a terra i engega'l",
+      "509": "Neteja els sensors anticaiguda i canvia el robot de lloc",
+      "510": "Para-xocs encallat o bloquejat",
+      "511": "No ha pogut arribar a la base: treu els obstacles del voltant",
+      "512": "Error en tornar a la base",
+      "513": "No ha pogut arribar a la destinació: tria un punt accessible",
+      "514": "Encallat: posa'l a la base de càrrega",
+      "515": "Base bloquejada: retira els obstacles del voltant",
+      "516": "Temperatura fora de rang: espera que es normalitzi",
+      "517": "S'està actualitzant el sistema: torna-ho a provar més tard",
+      "518": "Bateria baixa: espera que acabi de carregar",
+      "519": "Raspall central bloquejat: treu-lo i neteja'l",
+      "520": "Raspall lateral bloquejat: treu els obstacles",
+      "521": "Posa bé el dipòsit d'aigua",
+      "522": "Falta la mopa: posa-la",
+      "523": "Revisa el filtre: neteja'l i asseca'l",
+      "525": "Dipòsit d'aigua baix",
+      "526": "Potser cal netejar la mopa",
+      "527": "Dipòsit de pols ple",
+      "529": "Instal·la el dipòsit d'aigua 2 en 1 i la mopa",
+      "530": "Temperatura de la bateria anormal",
+      "531": "Temperatura de la bateria normalitzada",
+      "533": "Apagada automàtica: massa temps en espera",
+      "534": "Apagada automàtica: bateria per sota del 15 %",
+      "550": "Temperatura de la bateria anormal",
+      "551": "Temperatura de la bateria normalitzada",
+      "559": "Error en crear el mapa",
+      "560": "Raspall lateral anormal: comprova'l i neteja'l",
+      "561": "Sensor de reconeixement visual anormal",
+      "562": "Sensor infraroig de cantonades anormal",
+      "563": "Ha caigut el dipòsit de pols",
+      "564": "Ha caigut el dipòsit d'aigua 2 en 1",
+      "565": "Làser bloquejat: retira el que l'obstrueix",
+      "566": "Ha caigut el dipòsit d'aigua",
+      "567": "Raspall central: protecció per sobrecorrent",
+      "605": "Aigua insuficient: vibració de la mopa desactivada; afegeix-hi aigua",
+      "2000": "Buida el dipòsit de pols: fa molt de temps que no es neteja",
+      "2003": "Bateria massa baixa per a la programació",
+      "2114": "15 h netejant sense buidar: buida el dipòsit de pols"
+    }
   }
 }

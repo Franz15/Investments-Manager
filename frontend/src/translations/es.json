@@ -55,8 +55,8 @@
     "developmentVersion": "Desarrollo en curso",
     "adminAccess": "Gestión de accesos",
     "homeSection": "Casa",
-    "conga": "Conga",
-    "financesSection": "Finanzas"
+    "cleaning": "Limpieza",
+    "moneySection": "Dinero"
   },
   "finances": {
     "title": "Finanzas",
@@ -1162,8 +1162,8 @@
     "forbiddenDescription": "No tienes permisos suficientes para gestionar accesos.",
     "title": "Gestión de accesos",
     "subtitle": "Activa o desactiva el acceso a las distintas partes de la aplicación para cada usuario.",
-    "moduleFinances": "Módulo Finanzas",
-    "moduleConga": "Módulo Conga",
+    "moduleFinances": "Módulo Dinero",
+    "moduleConga": "Módulo Casa",
     "newUser": "Nuevo usuario",
     "newUserId": "Usuario",
     "newUserName": "Nombre",
@@ -1193,5 +1193,119 @@
     "lastLogin": "Última conexión",
     "lastLoginNever": "Nunca",
     "lastLoginAgo": "hace {time}"
+  },
+  "conga": {
+    "newMap": {
+      "title": "Mapa nuevo sin guardar",
+      "discard": "Descartar",
+      "discardConfirm": "¿Descartar el mapa? No se puede deshacer."
+    },
+    "kinds": {
+      "vacuum": "Aspirado",
+      "mop": "Fregado",
+      "both": "Aspirado y fregado"
+    },
+    "title": "Limpieza",
+    "tabs": {
+      "map": "Mapa",
+      "orders": "Horarios",
+      "consumables": "Recambios",
+      "history": "Historial"
+    },
+    "status": "Estado",
+    "battery": "Batería",
+    "charging": "cargando",
+    "current": "Esta limpieza",
+    "last": "Última limpieza",
+    "none": "Ninguna",
+    "states": {
+      "docked": "En la base",
+      "cleaning": "Limpiando",
+      "mapping": "Mapeando",
+      "paused": "En pausa",
+      "returning": "Volviendo a la base",
+      "idle": "En espera",
+      "error": "Error",
+      "unknown": "Conectando...",
+      "cleaningRoom": "Limpiando {room}"
+    },
+    "offline": {
+      "server": "Sin conexión",
+      "relay": "Raspberry desconectada",
+      "robot": "Robot desconectado"
+    },
+    "map": {
+      "label": "Mapa de la casa",
+      "fit": "Centrar el mapa",
+      "zone": "Zona",
+      "zoneCancel": "Quitar",
+      "zoneHint": "Arrastra para marcar",
+      "waiting": "Cargando mapa...",
+      "empty": "Sin mapa",
+      "noActive": "Sin mapa activo"
+    },
+    "rooms": "Habitaciones",
+    "actions": {
+      "pause": "Pausar",
+      "resume": "Reanudar",
+      "zone": "Limpiar zona",
+      "all": "Limpiar todo",
+      "one": "Limpiar 1 habitación",
+      "many": "Limpiar {count} habitaciones",
+      "home": "A la base",
+      "locate": "Localizar"
+    },
+    "fan": "Succión",
+    "water": "Agua",
+    "twice": "Dos pasadas",
+    "fanLevels": {
+      "Off": "Apagada",
+      "Eco": "Eco",
+      "Normal": "Normal",
+      "Turbo": "Turbo"
+    },
+    "waterLevels": {
+      "Off": "Sin agua",
+      "Bajo": "Baja",
+      "Medio": "Media",
+      "Alto": "Alta"
+    },
+    "days": ["L", "M", "X", "J", "V", "S", "D"],
+    "orders": {
+      "new": "Nuevo horario",
+      "edit": "Editar horario",
+      "empty": "Sin horarios",
+      "name": "Nombre",
+      "time": "Hora",
+      "days": "Días",
+      "defaultName": "Limpieza",
+      "wholeHouse": "Toda la casa",
+      "daily": "Todos los días",
+      "weekdays": "De lunes a viernes",
+      "once": "Una vez",
+      "enable": "Activar {name}",
+      "deleteConfirm": "¿Eliminar este horario?"
+    },
+    "consumables": {
+      "main_brush": "Cepillo central",
+      "side_brush": "Cepillo lateral",
+      "filter": "Filtro HEPA",
+      "dishcloth": "Mopa",
+      "left": "Quedan {left} h",
+      "reset": "Poner a cero",
+      "resetConfirm": "¿Poner a cero {name}?",
+      "empty": "Sin datos"
+    },
+    "history": {
+      "empty": "Sin limpiezas"
+    },
+    "notices": {
+      "sent": "Enviado",
+      "saved": "Guardado",
+      "deleted": "Eliminado",
+      "error": "No se ha podido hacer",
+      "offline": "Sin conexión",
+      "timeout": "Sin respuesta"
+    }
   }
 }

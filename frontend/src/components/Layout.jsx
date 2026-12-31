@@ -14,7 +14,7 @@ import {
   ShieldCheck,
   ChevronDown,
   ChevronRight,
-  Bot,
+  BrushCleaning,
 } from 'lucide-react';
 import { useState, useEffect, Suspense } from 'react';
 import LoadingSpinner from './LoadingSpinner';
@@ -112,7 +112,7 @@ const Layout = ({ children }) => {
     hasFinanceModule && (isAdmin || (currentUser?.permissions?.canAccessFinances ?? true));
   const hasBusinessesAccess =
     hasFinanceModule && (isAdmin || (currentUser?.permissions?.canAccessBusinesses ?? true));
-  const congaItem = { name: t('sidebar.conga'), href: '/conga', icon: Bot };
+  const congaItem = { name: t('sidebar.cleaning'), href: '/conga', icon: BrushCleaning };
   const hasCongaModule = hasModule(currentUser, 'conga');
 
   /* ── Navigation groups ──────────────────────────────────────── */
@@ -220,9 +220,7 @@ const Layout = ({ children }) => {
         {/* ---- Módulo Finanzas ---- */}
         {hasFinanceModule && (
           <>
-            {!collapsed && (
-              <p className="section-title px-2 mb-1.5">{t('sidebar.financesSection')}</p>
-            )}
+            {!collapsed && <p className="section-title px-2 mb-1.5">{t('sidebar.moneySection')}</p>}
             <div className="space-y-0.5">
               {investmentsSection.map((item) => (
                 <NavLink key={item.href} item={item} collapsed={collapsed} onClick={onClose} />
@@ -349,52 +347,35 @@ const Layout = ({ children }) => {
 
         {/* ---- Módulo Casa ---- */}
         {hasCongaModule && (
-          <>
-            {hasFinanceModule && (
-              <div className="my-3 mx-1" style={{ borderTop: `1px solid ${S.divider}` }} />
-            )}
+          <div className={hasFinanceModule ? 'mt-5' : undefined}>
             {!collapsed && <p className="section-title px-2 mb-1.5">{t('sidebar.homeSection')}</p>}
             <NavLink item={congaItem} collapsed={collapsed} onClick={onClose} />
-          </>
+          </div>
         )}
+      </nav>
 
-        {/* Gestión de accesos — solo admin */}
-        {isAdmin && (
-          <>
-            <div className="my-3 mx-1" style={{ borderTop: `1px solid ${S.divider}` }} />
-            <div className="space-y-0.5">
-              <NavLink
-                item={{
-                  name: t('sidebar.adminAccess') || 'Gestión de accesos',
-                  href: '/admin/access',
-                  icon: ShieldCheck,
-                }}
-                collapsed={collapsed}
-                onClick={onClose}
-              />
-            </div>
-          </>
-        )}
-
-        {/* Usuario — siempre el último */}
-        <div className="my-3 mx-1" style={{ borderTop: `1px solid ${S.divider}` }} />
-        <div className="space-y-0.5">
+      {/* Cuenta: accesos (solo admin), perfil y salir */}
+      {currentUser && (
+        <div
+          className="space-y-0.5"
+          style={{ borderTop: `1px solid ${S.divider}`, padding: collapsed ? '12px 8px' : '12px' }}
+        >
+          {isAdmin && (
+            <NavLink
+              item={{ name: t('sidebar.adminAccess'), href: '/admin/access', icon: ShieldCheck }}
+              collapsed={collapsed}
+              onClick={onClose}
+            />
+          )}
           <NavLink
-            item={{ name: currentUser?.name || t('sidebar.profile'), href: '/profile', icon: User }}
+            item={{ name: currentUser.name || t('sidebar.profile'), href: '/profile', icon: User }}
             collapsed={collapsed}
             onClick={onClose}
           />
-        </div>
-      </nav>
-
-      {/* Logout */}
-      {currentUser && (
-        <div className="p-3" style={{ borderTop: `1px solid ${S.divider}` }}>
           <button
             onClick={handleLogout}
-            className="w-full flex items-center rounded-lg transition-all duration-150"
+            className="sidebar-link w-full"
             style={{
-              padding: collapsed ? '8px' : '8px 12px',
               color: S.inactiveText,
               justifyContent: collapsed ? 'center' : undefined,
             }}
@@ -409,12 +390,10 @@ const Layout = ({ children }) => {
             }}
           >
             <LogOut
-              className={`flex-shrink-0 ${collapsed ? 'h-4.5 w-4.5' : 'h-4 w-4'}`}
+              className={`flex-shrink-0 ${collapsed ? 'h-5 w-5' : 'mr-2.5 h-4 w-4'}`}
               strokeWidth={1.75}
             />
-            {!collapsed && (
-              <span className="ml-2.5 text-sm font-medium">{t('sidebar.logout')}</span>
-            )}
+            {!collapsed && t('sidebar.logout')}
           </button>
         </div>
       )}

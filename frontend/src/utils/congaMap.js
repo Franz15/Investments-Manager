@@ -4,16 +4,21 @@
  * Portado de conga6090-ha/conga6090/app/static/map.js.
  */
 
-const ROOM_COLORS = [
-  [56, 189, 248],
-  [52, 211, 153],
-  [251, 191, 36],
-  [167, 139, 250],
-  [244, 114, 182],
-  [96, 165, 250],
-  [45, 212, 191],
-  [251, 146, 60],
-];
+// Las habitaciones van en gris (tres tonos para distinguir las contiguas). El color del
+// perfil marca lo elegido y lo aspirado; el azul, lo fregado.
+const ROOM_ALPHA = [44, 66, 88];
+
+const cssVar = (name, fallback) =>
+  getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
+const readColors = () => ({
+  accent: cssVar('--user-color-600', '#b58717'),
+  onAccent: cssVar('--user-color-on', '#16181b'),
+  text: cssVar('--tc-text-1', '#16181b'),
+  grey: cssVar('--tc-text-3', '#666d76'),
+  mop: cssVar('--tc-info', '#3b82f6'),
+  surface: cssVar('--tc-surface', '#ffffff'),
+});
+const toRgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
 
 const CLEANED_OFFSET = 50;
 
@@ -28,6 +33,7 @@ export class MapCanvas {
     this.gw = 0;
     this.gh = 0;
     this.offscreen = document.createElement('canvas');
+    this.colors = readColors();
     this.pose = null;
     this.trail = [];
     this.cleaning = false;
@@ -35,6 +41,8 @@ export class MapCanvas {
     this.selectedRooms = [];
     this.tool = null; // null | "zone"
     this.draftRect = null; // {x0, y0, x1, y1} in cell coords
+    this.activeZone = null; // zona en limpieza: puntos en metros
+    this.mopping = false;
 
     // View transform: screen = cell * scale + offset
     this.scale = 1;
@@ -55,8 +63,9 @@ export class MapCanvas {
     this._observer.disconnect();
   }
 
-  // Repintar tras cambiar de tema
+  // Repintar, también tras cambiar de tema
   refresh() {
+    this.colors = readColors();
     this._buildOffscreen();
     this.render();
   }
@@ -107,6 +116,16 @@ export class MapCanvas {
     if (trail !== undefined) this.trail = trail || [];
     if (cleaning !== undefined) this.cleaning = cleaning;
     this.render();
+  }
+
+  setActiveZone(points) {
+    this.activeZone = points;
+    this.render();
+  }
+
+  setMopping(mopping) {
+    this.mopping = mopping;
+    this.refresh();
   }
 
   setTool(tool) {
@@ -163,12 +182,13 @@ export class MapCanvas {
   fit() {
     if (!this.gw || !this.gh) return;
     const rect = this.canvas.getBoundingClientRect();
-    const pad = 28;
+    const pad = 24;
+    const top = 64; // hueco de los botones
     const sx = (rect.width - pad * 2) / this.gw;
-    const sy = (rect.height - pad * 2) / this.gh;
+    const sy = (rect.height - top - pad) / this.gh;
     this.scale = Math.max(0.5, Math.min(sx, sy));
     this.ox = (rect.width - this.gw * this.scale) / 2;
-    this.oy = (rect.height - this.gh * this.scale) / 2;
+    this.oy = top + (rect.height - top - pad - this.gh * this.scale) / 2;
     this._fitted = true;
     this.render();
   }
@@ -180,40 +200,26 @@ export class MapCanvas {
     const octx = this.offscreen.getContext('2d');
     const img = octx.createImageData(this.gw, this.gh);
     const d = img.data;
-    const dark = document.documentElement.classList.contains('dark');
     const selected = new Set(this.selectedRooms);
-    const wallRgb = dark ? [226, 232, 240] : [30, 41, 59];
-    const floorRgb = dark ? [71, 85, 105] : [148, 163, 184];
+    const grey = toRgb(this.colors.grey);
+    const accent = toRgb(this.colors.accent);
+    const done = this.mopping ? toRgb(this.colors.mop) : accent;
 
     for (let i = 0; i < this.grid.length; i++) {
       const v = this.grid[i];
       if (v === 0) continue;
-      const p = i * 4;
-      if (v === 255) {
-        d[p] = wallRgb[0];
-        d[p + 1] = wallRgb[1];
-        d[p + 2] = wallRgb[2];
-        d[p + 3] = 235;
-        continue;
-      }
-      // Value 1 = explored floor in unsegmented/temporary maps (distinct from 255 walls).
-      if (v === 1) {
-        d[p] = floorRgb[0];
-        d[p + 1] = floorRgb[1];
-        d[p + 2] = floorRgb[2];
-        d[p + 3] = dark ? 140 : 110;
-        continue;
-      }
-      // Firmware marks already-cleaned cells as room_id + 50.
-      const baseId = v >= 60 ? v - CLEANED_OFFSET : v;
-      const rgb = ROOM_COLORS[baseId % ROOM_COLORS.length];
-      const isSel = selected.has(baseId);
-      const isCleaned = v >= 60;
-      const alpha = isSel ? 185 : isCleaned ? 125 : dark ? 82 : 105;
-      d[p] = rgb[0];
-      d[p + 1] = rgb[1];
-      d[p + 2] = rgb[2];
-      d[p + 3] = alpha;
+      // El firmware marca lo ya limpio como id de habitación + 50.
+      const isCleaned = v >= 60 && v !== 255;
+      const id = isCleaned ? v - CLEANED_OFFSET : v;
+      let rgb = grey;
+      let alpha;
+      if (v === 255) alpha = 255;
+      // 1 = suelo explorado en mapas sin habitaciones
+      else if (v === 1) alpha = ROOM_ALPHA[0];
+      else if (selected.has(id)) [rgb, alpha] = [accent, 120];
+      else if (isCleaned) [rgb, alpha] = [done, 80];
+      else alpha = ROOM_ALPHA[id % ROOM_ALPHA.length];
+      d.set([...rgb, alpha], i * 4);
     }
     octx.putImageData(img, 0, 0);
   }
@@ -229,6 +235,8 @@ export class MapCanvas {
     }
 
     const ctx = this.ctx;
+    const { accent, onAccent, mop, text, surface } = this.colors;
+    const done = this.mopping ? mop : accent;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, rect.width, rect.height);
 
@@ -248,12 +256,27 @@ export class MapCanvas {
       ctx.moveTo(pts[0][0], pts[0][1]);
       for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
       if (pts.length >= 3) ctx.closePath();
-      const isNoMop = z.kind === 'nomop' || z.type === 301;
-      ctx.fillStyle = isNoMop ? 'rgba(245, 158, 11, 0.22)' : 'rgba(239, 68, 68, 0.22)';
-      ctx.strokeStyle = isNoMop ? '#f59e0b' : '#ef4444';
+      // 201 es una zona de limpieza (doble pasada), no una prohibida
+      const color = z.type === 201 ? accent : z.type === 301 ? '#f59e0b' : '#ef4444';
+      ctx.fillStyle = `${color}38`;
+      ctx.strokeStyle = color;
       ctx.lineWidth = 1.6 / this.scale;
       if (pts.length >= 3) ctx.fill();
       ctx.stroke();
+    }
+
+    // Zona que se está limpiando
+    if (this.activeZone) {
+      ctx.beginPath();
+      this.activeZone.forEach(([x, y], i) =>
+        ctx[i ? 'lineTo' : 'moveTo'](...this.worldToCell(x, y))
+      );
+      ctx.closePath();
+      ctx.strokeStyle = done;
+      ctx.lineWidth = 2 / this.scale;
+      ctx.setLineDash([5 / this.scale, 4 / this.scale]);
+      ctx.stroke();
+      ctx.setLineDash([]);
     }
 
     // Cleaning trail
@@ -265,18 +288,20 @@ export class MapCanvas {
         const [tx, ty] = this.worldToCell(this.trail[i][0], this.trail[i][1]);
         ctx.lineTo(tx, ty);
       }
-      ctx.strokeStyle = 'rgba(6, 182, 212, 0.85)';
+      ctx.globalAlpha = 0.6;
+      ctx.strokeStyle = text;
       ctx.lineWidth = 1.8 / this.scale;
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
       ctx.stroke();
+      ctx.globalAlpha = 1;
     }
 
     // Draft zone rectangle
     if (this.draftRect) {
       const { x0, y0, x1, y1 } = this.draftRect;
-      ctx.fillStyle = 'rgba(6,182,212,0.22)';
-      ctx.strokeStyle = '#06b6d4';
+      ctx.fillStyle = `${accent}38`;
+      ctx.strokeStyle = accent;
       ctx.lineWidth = 2 / this.scale;
       ctx.setLineDash([5 / this.scale, 4 / this.scale]);
       ctx.fillRect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0));
@@ -292,7 +317,7 @@ export class MapCanvas {
       ctx.arc(x, y, r, 0, Math.PI * 2);
       ctx.fillStyle = '#22c55e';
       ctx.fill();
-      ctx.strokeStyle = '#06131c';
+      ctx.strokeStyle = surface;
       ctx.lineWidth = 1.5 / this.scale;
       ctx.stroke();
     }
@@ -304,14 +329,14 @@ export class MapCanvas {
       if (this.cleaning) {
         ctx.beginPath();
         ctx.arc(x, y, r * 1.65, 0, Math.PI * 2);
-        ctx.fillStyle = 'rgba(6, 182, 212, 0.25)';
+        ctx.fillStyle = `${done}55`;
         ctx.fill();
       }
       ctx.beginPath();
       ctx.arc(x, y, r, 0, Math.PI * 2);
-      ctx.fillStyle = '#f8fafc';
+      ctx.fillStyle = text;
       ctx.fill();
-      ctx.strokeStyle = '#06b6d4';
+      ctx.strokeStyle = done;
       ctx.lineWidth = 2.2 / this.scale;
       ctx.stroke();
 
@@ -319,7 +344,7 @@ export class MapCanvas {
         ctx.beginPath();
         ctx.moveTo(x, y);
         ctx.lineTo(x + Math.cos(angle) * r * 1.1, y + Math.sin(angle) * r * 1.1);
-        ctx.strokeStyle = '#0f172a';
+        ctx.strokeStyle = surface;
         ctx.lineWidth = 2 / this.scale;
         ctx.stroke();
       }
@@ -328,7 +353,7 @@ export class MapCanvas {
     ctx.restore();
 
     // Room labels rendered in crisp screen space
-    ctx.font = '600 12px -apple-system, BlinkMacSystemFont, sans-serif';
+    ctx.font = "500 12px 'IBM Plex Sans', sans-serif";
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     for (const r of this.namedRooms()) {
@@ -339,10 +364,10 @@ export class MapCanvas {
       const tw = ctx.measureText(label).width;
       const pw = tw + 14;
       const ph = 22;
-      ctx.fillStyle = idx >= 0 ? '#06b6d4' : 'rgba(15, 23, 42, 0.78)';
-      this._roundRect(ctx, sx - pw / 2, sy - ph / 2, pw, ph, 11);
+      ctx.fillStyle = idx >= 0 ? accent : surface;
+      this._roundRect(ctx, sx - pw / 2, sy - ph / 2, pw, ph, 5);
       ctx.fill();
-      ctx.fillStyle = idx >= 0 ? '#06131c' : '#f8fafc';
+      ctx.fillStyle = idx >= 0 ? onAccent : text;
       ctx.fillText(label, sx, sy + 0.5);
     }
   }
