@@ -1220,6 +1220,8 @@
       "zone": "Zona",
       "zoneCancel": "Treure zona",
       "zoneHint": "Arrossega per marcar",
+      "create": "Mapa nou",
+      "createConfirm": "La Conga recorrerà tota la casa i desarà el mapa en tornar a la base. Deixa les portes obertes.",
       "waiting": "Carregant plànol...",
       "empty": "Sense plànol",
       "zoomIn": "Ampliar",
