@@ -1224,6 +1224,8 @@
       "zone": "Zona",
       "zoneCancel": "Quitar zona",
       "zoneHint": "Arrastra para marcar",
+      "create": "Nuevo mapa",
+      "createConfirm": "La Conga recorrerá toda la casa y guardará el mapa al volver a la base. Deja las puertas abiertas.",
       "waiting": "Cargando plano...",
       "empty": "Sin plano",
       "zoomIn": "Ampliar",
