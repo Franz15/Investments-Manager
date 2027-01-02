@@ -10,6 +10,7 @@ import {
   Play,
   Plus,
   RotateCcw,
+  ScanLine,
   SquareDashed,
   Trash2,
   X,
@@ -511,7 +512,8 @@ const Conga = () => {
               {warning}
             </p>
           )}
-          {!offline && st.pending_map && (
+          {/* Fuera de la base el robot ignora la respuesta */}
+          {!offline && free && st.pending_map && (
             <div className="mt-3 pt-3 border-t border-[color:var(--tc-border)] flex flex-wrap items-center justify-between gap-2 text-sm">
               {t('conga.newMap')}
               <span className="flex gap-4 font-medium">
@@ -555,19 +557,32 @@ const Conga = () => {
             </p>
           )}
           <div className="absolute bottom-2 inset-x-3 flex items-center justify-between gap-3">
-            {canPick && st.map_head_id ? (
-              <button
-                type="button"
-                aria-pressed={zoneTool}
-                className="btn-ghost !px-2 !bg-[color:var(--tc-surface)]"
-                onClick={() => setTool(!zoneTool)}
-              >
-                {zoneTool ? <X className="h-4 w-4" /> : <SquareDashed className="h-4 w-4" />}
-                {t(zoneTool ? 'conga.map.zoneCancel' : 'conga.map.zone')}
-              </button>
-            ) : (
-              <span />
-            )}
+            <span className="flex gap-1">
+              {canPick && st.map_head_id && (
+                <button
+                  type="button"
+                  aria-pressed={zoneTool}
+                  className="btn-ghost !px-2 !bg-[color:var(--tc-surface)]"
+                  onClick={() => setTool(!zoneTool)}
+                >
+                  {zoneTool ? <X className="h-4 w-4" /> : <SquareDashed className="h-4 w-4" />}
+                  {t(zoneTool ? 'conga.map.zoneCancel' : 'conga.map.zone')}
+                </button>
+              )}
+              {canPick && !zoneTool && !st.pending_map && (
+                <button
+                  type="button"
+                  disabled={busy}
+                  className="btn-ghost !px-2 !bg-[color:var(--tc-surface)]"
+                  onClick={() => {
+                    if (window.confirm(t('conga.map.createConfirm'))) launch('start_new_map');
+                  }}
+                >
+                  <ScanLine className="h-4 w-4" />
+                  {t('conga.map.create')}
+                </button>
+              )}
+            </span>
             {zoneTool && !zone && !moved && (
               <span className={`${MUTED} pointer-events-none`}>{t('conga.map.zoneHint')}</span>
             )}
