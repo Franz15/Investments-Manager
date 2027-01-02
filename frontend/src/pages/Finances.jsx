@@ -56,6 +56,7 @@ import TransactionDetailModal from '../components/TransactionDetailModal';
 import { useTranslation } from '../contexts/TranslationContext';
 import { useUser } from '../contexts/UserContext';
 import { formatDecimal, numberFormat } from '../utils/format';
+import { forecastDiff } from '../utils/forecastDiff';
 
 /* ─── business context (shared by all tabs) ──────── */
 const FinancesCtx = createContext(null); // null = personal
@@ -89,7 +90,7 @@ const CAT_COLORS = [
 
 /* ─── ProgressBar ─────────────────────────────────── */
 const ProgressBar = ({ pct, color }) => {
-  const c = color || (pct >= 100 ? '#dc2626' : pct >= 80 ? '#d97706' : 'var(--user-color-600)');
+  const c = color || (pct > 100.01 ? '#dc2626' : pct >= 80 ? '#d97706' : 'var(--user-color-600)');
   return (
     <div className="w-full bg-gray-100 dark:bg-gray-800 rounded-full h-1.5">
       <div
@@ -1129,11 +1130,15 @@ const ForecastBudgetView = ({ month, triggerAdd, onAddDone }) => {
         : f.category?.name
           ? spentIn(f.category.name)
           : 0;
-    // Diferencia a favor: gastar menos de lo previsto o cobrar/apartar más es positivo (verde).
-    // Rojo solo al pasarse de un gasto; lo que falta por cobrar o apartar, en gris.
-    const diff = f.type === 'expense' ? planned - actual : actual - planned;
+    // Verde lo que sobra, gris lo pendiente, rojo solo al pasarse de un gasto
+    const diff = forecastDiff({
+      type: f.type,
+      planned,
+      actual,
+      closed: endOfMonth(month) < new Date(),
+    });
     const pct = planned > 0 ? (actual / planned) * 100 : 0;
-    const isOver = f.type === 'expense' && diff < 0;
+    const isOver = f.type === 'expense' && actual - planned > 0.005;
     const diffCls =
       diff > 0
         ? 'text-emerald-600 dark:text-emerald-400 font-semibold'
@@ -1229,7 +1234,7 @@ const ForecastBudgetView = ({ month, triggerAdd, onAddDone }) => {
             label: t('forecasts.unassigned'),
             planned: unassigned,
             accent:
-              Math.abs(unassigned) < 0.005 ? '#9ca3af' : unassigned < 0 ? '#dc2626' : '#d97706',
+              Math.abs(unassigned) < 0.005 ? '#9ca3af' : unassigned < 0 ? '#dc2626' : '#10b981',
             warn: unassigned < -0.005,
           },
         ].map(({ label, planned, actual, accent, warn }) => (
