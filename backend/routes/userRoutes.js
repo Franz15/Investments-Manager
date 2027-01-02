@@ -217,6 +217,30 @@ router.patch('/me/color', async (req, res) => {
   }
 });
 
+// PATCH actualizar estilo de interfaz del usuario
+router.patch('/me/style', async (req, res) => {
+  try {
+    const { uiStyle } = req.body;
+    const validStyles = ['ios-studio', 'signal', 'monocle', 'classic'];
+
+    if (!uiStyle || !validStyles.includes(uiStyle)) {
+      return res.status(400).json({
+        message: `Estilo no válido. Use uno de: ${validStyles.join(', ')}`,
+      });
+    }
+
+    const user = await User.findOneAndUpdate({ id: req.userId }, { uiStyle }, { new: true });
+
+    if (!user) {
+      return res.status(404).json({ message: 'Usuario no encontrado' });
+    }
+
+    res.json(user);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+});
+
 // PATCH cambiar contraseña del usuario
 router.patch('/me/password', async (req, res) => {
   try {
