@@ -54,6 +54,7 @@ import LoadingSpinner from '../components/LoadingSpinner';
 import QuickTransactionForm from '../components/QuickTransactionForm';
 import TransactionDetailModal from '../components/TransactionDetailModal';
 import { useTranslation } from '../contexts/TranslationContext';
+import { useUser } from '../contexts/UserContext';
 import { formatDecimal, numberFormat } from '../utils/format';
 
 /* ─── business context (shared by all tabs) ──────── */
@@ -368,6 +369,7 @@ const ForecastModal = ({ open, forecast, categories, onSave, onClose }) => {
 ═══════════════════════════════════════════════════ */
 const TransactionsTab = memo(({ month }) => {
   const { t } = useTranslation();
+  const { currentUser } = useUser();
   const biz = useFinancesBiz();
   const [transactions, setTransactions] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -423,10 +425,10 @@ const TransactionsTab = memo(({ month }) => {
 
   const totalIncome = filtered
     .filter((tx) => tx.type === 'income')
-    .reduce((s, tx) => s + tx.amount, 0);
+    .reduce((s, tx) => s + tx.amount * (tx.share ?? 1), 0);
   const totalExpense = filtered
     .filter((tx) => tx.type === 'expense')
-    .reduce((s, tx) => s + tx.amount, 0);
+    .reduce((s, tx) => s + tx.amount * (tx.share ?? 1), 0);
 
   const TypeIcon = ({ type, size = 'sm' }) => {
     const cls = size === 'sm' ? 'h-3.5 w-3.5' : 'h-4 w-4';
@@ -527,8 +529,16 @@ const TransactionsTab = memo(({ month }) => {
                       <p className="text-sm text-gray-800 dark:text-gray-200 truncate">
                         {tx.description || tx.category || '—'}
                       </p>
-                      {tx.category && (
-                        <p className="text-xs text-gray-400 truncate">{tx.category}</p>
+                      {(tx.category || (tx.user && tx.user !== currentUser?.id)) && (
+                        <p className="text-xs text-gray-400 truncate">
+                          {tx.category}
+                          {tx.user && tx.user !== currentUser?.id && (
+                            <span>
+                              {tx.category ? ' · ' : ''}
+                              {tx.user}
+                            </span>
+                          )}
+                        </p>
                       )}
                     </div>
                     <p
@@ -2291,6 +2301,7 @@ const TransactionsTabWithAdd = ({ month, triggerAdd, onAddDone }) => {
     }
   }, [triggerAdd]);
   const { t } = useTranslation();
+  const { currentUser } = useUser();
   const [transactions, setTransactions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [typeFilter, setTypeFilter] = useState('all');
@@ -2386,10 +2397,10 @@ const TransactionsTabWithAdd = ({ month, triggerAdd, onAddDone }) => {
 
   const totalIncome = filtered
     .filter((tx) => tx.type === 'income')
-    .reduce((s, tx) => s + amountInFilter(tx), 0);
+    .reduce((s, tx) => s + amountInFilter(tx) * (tx.share ?? 1), 0);
   const totalExpense = filtered
     .filter((tx) => tx.type === 'expense')
-    .reduce((s, tx) => s + amountInFilter(tx), 0);
+    .reduce((s, tx) => s + amountInFilter(tx) * (tx.share ?? 1), 0);
 
   const TYPES = [
     { key: 'all', label: t('transactions.filterAll') || 'Todo' },
@@ -2512,10 +2523,19 @@ const TransactionsTabWithAdd = ({ month, triggerAdd, onAddDone }) => {
                       {tx.splits?.length ? (
                         <p className="text-xs text-gray-400 truncate">
                           {tx.splits.map((p) => `${p.category} ${fmt(p.amount)}`).join(' · ')}
+                          {tx.user && tx.user !== currentUser?.id && ` · ${tx.user}`}
                         </p>
                       ) : (
-                        tx.category && (
-                          <p className="text-xs text-gray-400 truncate">{tx.category}</p>
+                        (tx.category || (tx.user && tx.user !== currentUser?.id)) && (
+                          <p className="text-xs text-gray-400 truncate">
+                            {tx.category}
+                            {tx.user && tx.user !== currentUser?.id && (
+                              <span>
+                                {tx.category ? ' · ' : ''}
+                                {tx.user}
+                              </span>
+                            )}
+                          </p>
                         )
                       )}
                     </div>

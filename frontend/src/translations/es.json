@@ -543,6 +543,7 @@
   },
   "accounts": {
     "title": "Cuentas",
+    "joint": "Conjunta",
     "newAccount": "Nueva cuenta",
     "noAccounts": "No hay cuentas registradas",
     "editAccount": "Editar cuenta",
@@ -587,6 +588,10 @@
       "description": "Descripción",
       "bankColor": "Color del banco",
       "bankColorDescription": "Este color se usará en las gráficas para identificar el banco",
+      "sharedWith": "Cotitulares (cuenta conjunta)",
+      "sharedWithPlaceholder": "Usuarios separados por comas",
+      "saveError": "No se ha podido guardar la cuenta",
+      "sharedWithDescription": "Los cotitulares ven la cuenta y registran movimientos. En el patrimonio el saldo se reparte a partes iguales.",
       "initialBalance": "Saldo inicial (opcional)",
       "initialBalanceDescription": "Se creará automáticamente una subcuenta de tipo \"Efectivo\" con este balance",
       "mainAccount": "Cuenta principal",

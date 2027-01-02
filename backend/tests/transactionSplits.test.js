@@ -7,6 +7,7 @@ const db = vi.hoisted(() => ({ txs: [], subAccount: null }));
 const query = vi.hoisted(() => (value) => {
   const q = {
     populate: () => q,
+    select: () => q,
     lean: () => q,
     then: (ok, ko) => Promise.resolve(value).then(ok, ko),
   };
@@ -16,6 +17,7 @@ const query = vi.hoisted(() => (value) => {
 vi.mock('../models/Transaction.js', () => ({
   default: {
     find: vi.fn(() => query(db.txs)),
+    distinct: vi.fn(async () => []),
     findOne: vi.fn(async (q) => db.txs.find((t) => t._id === q._id) || null),
     findOneAndUpdate: vi.fn((q, update) => {
       const t = db.txs.find((x) => x._id === q._id);
@@ -46,9 +48,16 @@ vi.mock('../models/Transaction.js', () => ({
   },
 }));
 vi.mock('../models/SubAccount.js', () => ({
-  default: { findOne: vi.fn(() => query(db.subAccount)), updateOne: vi.fn() },
+  default: {
+    find: vi.fn(() => query([])),
+    findOne: vi.fn(() => query(db.subAccount)),
+    distinct: vi.fn(async () => []),
+    updateOne: vi.fn(),
+  },
 }));
-vi.mock('../models/Account.js', () => ({ default: { findOne: vi.fn() } }));
+vi.mock('../models/Account.js', () => ({
+  default: { find: vi.fn(() => query([])), findOne: vi.fn() },
+}));
 vi.mock('../models/Debt.js', () => ({ default: { findOne: vi.fn() } }));
 vi.mock('../models/User.js', () => ({ default: {} }));
 vi.mock('../models/Category.js', () => ({ default: {} }));
