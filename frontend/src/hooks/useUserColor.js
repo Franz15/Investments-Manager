@@ -106,7 +106,9 @@ export function useUserColor() {
 
     root.style.setProperty('--user-color-on', textOn(color600));
 
-    // También guardar RGB para uso en rgba()
+    // También guardar RGB para uso en rgba() en claro (600) y oscuro (400/500)
+    root.style.setProperty('--user-color-400-rgb', `${color400.r}, ${color400.g}, ${color400.b}`);
+    root.style.setProperty('--user-color-500-rgb', `${color500.r}, ${color500.g}, ${color500.b}`);
     root.style.setProperty('--user-color-600-rgb', `${color600.r}, ${color600.g}, ${color600.b}`);
   }, [userColor]);
 

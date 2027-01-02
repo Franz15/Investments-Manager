@@ -10,11 +10,11 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;500;600;700&amp;display=swap"
+      href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&amp;family=IBM+Plex+Sans:wght@400;500;600;700&amp;family=Inter:wght@300;400;500;600;700&amp;display=swap"
     />
 
     <!-- PWA / iOS -->
-    <meta name="theme-color" content="#0a0a0c" />
+    <meta name="theme-color" content="#1c1c1e" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -55,6 +55,7 @@
           }
           var W = { r: 255, g: 255, b: 255 },
             B = { r: 0, g: 0, b: 0 };
+          var c400 = mix(rgb, W, 0.25);
           var c600 = mix(rgb, B, 0.1);
           var el = document.documentElement;
           el.style.setProperty('--user-color', '#' + hex);
@@ -62,12 +63,14 @@
           el.style.setProperty('--user-color-100', toHex(mix(rgb, W, 0.9)));
           el.style.setProperty('--user-color-200', toHex(mix(rgb, W, 0.75)));
           el.style.setProperty('--user-color-300', toHex(mix(rgb, W, 0.5)));
-          el.style.setProperty('--user-color-400', toHex(mix(rgb, W, 0.25)));
+          el.style.setProperty('--user-color-400', toHex(c400));
           el.style.setProperty('--user-color-500', toHex(rgb));
           el.style.setProperty('--user-color-600', toHex(c600));
           el.style.setProperty('--user-color-700', toHex(mix(rgb, B, 0.2)));
           el.style.setProperty('--user-color-800', toHex(mix(rgb, B, 0.35)));
           el.style.setProperty('--user-color-900', toHex(mix(rgb, B, 0.5)));
+          el.style.setProperty('--user-color-400-rgb', c400.r + ', ' + c400.g + ', ' + c400.b);
+          el.style.setProperty('--user-color-500-rgb', rgb.r + ', ' + rgb.g + ', ' + rgb.b);
           el.style.setProperty('--user-color-600-rgb', c600.r + ', ' + c600.g + ', ' + c600.b);
         } catch (e) {}
       })();

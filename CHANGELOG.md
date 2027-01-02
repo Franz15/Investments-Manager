@@ -1,5 +1,17 @@
 # Cambios
 
+## 0.5.0 (2027-01-02)
+
+### Novedades
+
+- Botón Nuevo mapa en Limpieza para que la Conga recorra la casa y guarde el plano (FEAT-47)
+- Cuentas conjuntas entre varios usuarios (FEAT-50)
+- Selector de estilos visuales y tres diseños de Resumen (FEAT-52)
+
+### Arreglos
+
+- Muestra pendiente en negativo y sobrante en positivo en Previsiones (FIX-51)
+
 ## 0.4.0 (2026-12-31)
 
 ### Novedades

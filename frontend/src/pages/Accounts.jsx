@@ -13,6 +13,7 @@ import {
   Clock,
   Bot,
   Bitcoin,
+  Users,
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
@@ -31,11 +32,13 @@ import api from '../services/api';
 import LoadingSpinner from '../components/LoadingSpinner';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from '../contexts/TranslationContext';
+import { useUser } from '../contexts/UserContext';
 import { formatPrice, numberFormat, formatDecimal } from '../utils/format';
 import BankConnections from '../components/BankConnections';
 
 const Accounts = () => {
   const { t } = useTranslation();
+  const { currentUser } = useUser();
   const [accounts, setAccounts] = useState([]);
   const [subAccounts, setSubAccounts] = useState([]);
   const [investments, setInvestments] = useState([]);
@@ -60,7 +63,9 @@ const Accounts = () => {
     initialBalance: 0,
     color: '#3b82f6', // Azul por defecto
     business: null,
+    members: '',
   });
+  const [accountError, setAccountError] = useState('');
   const [businesses, setBusinesses] = useState([]);
   const [subAccountFormData, setSubAccountFormData] = useState({
     name: '',
@@ -610,16 +615,26 @@ const Accounts = () => {
 
   const handleAccountSubmit = async (e) => {
     e.preventDefault();
+    setAccountError('');
     try {
+      const payload = {
+        ...accountFormData,
+        members: accountFormData.members
+          .split(',')
+          .map((m) => m.trim())
+          .filter(Boolean),
+      };
       if (editingAccount) {
-        await api.put(`/accounts/${editingAccount._id}`, accountFormData);
+        await api.put(`/accounts/${editingAccount._id}`, payload);
       } else {
-        await api.post('/accounts', accountFormData);
+        await api.post('/accounts', payload);
       }
       fetchData();
       setShowAccountModal(false);
       resetAccountForm();
-    } catch (error) {}
+    } catch (error) {
+      setAccountError(error.response?.data?.message || t('accounts.modals.saveError'));
+    }
   };
 
   const handleSubAccountSubmit = async (e) => {
@@ -660,6 +675,7 @@ const Accounts = () => {
       initialBalance: 0, // No se usa en edición, solo en creación
       color: account.color || '#3b82f6',
       business: account.business?._id || account.business || null,
+      members: (account.members || []).join(', '),
     });
     setShowAccountModal(true);
   };
@@ -710,7 +726,9 @@ const Accounts = () => {
       initialBalance: 0,
       color: '#3b82f6', // Azul por defecto
       business: null,
+      members: '',
     });
+    setAccountError('');
     setEditingAccount(null);
   };
 
@@ -841,6 +859,7 @@ const Accounts = () => {
           const accountSubAccounts = getSubAccountsForAccount(account._id);
           const isExpanded = expandedAccounts.has(account._id);
           const totalBalance = calculateTotalBalance(account._id);
+          const isOwner = account.user === currentUser?.id;
 
           return (
             <div key={account._id} className="card">
@@ -862,8 +881,14 @@ const Accounts = () => {
                     style={{ backgroundColor: account.color || '#3b82f6' }}
                   />
                   <div className="ml-3 flex-1 min-w-0">
-                    <h3 className="font-semibold text-gray-900 dark:text-gray-100 break-words sm:truncate">
-                      {account.name}
+                    <h3 className="font-semibold text-gray-900 dark:text-gray-100 break-words flex flex-wrap items-baseline gap-x-2">
+                      <span className="min-w-0 sm:truncate">{account.name}</span>
+                      {account.members?.length > 0 && (
+                        <span className="inline-flex items-center gap-1 text-xs font-medium text-gray-500 dark:text-gray-400 flex-shrink-0">
+                          <Users className="h-3 w-3" />
+                          {t('accounts.joint')}
+                        </span>
+                      )}
                     </h3>
                     <p className="text-sm text-gray-500 dark:text-gray-400 truncate">
                       {account.bankName}
@@ -905,33 +930,35 @@ const Accounts = () => {
                     })()}
                   </div>
                 </div>
-                <div className="flex gap-2 flex-shrink-0">
-                  <button
-                    onClick={() => {
-                      setSelectedAccountId(account._id);
-                      resetSubAccountForm();
-                      setShowSubAccountModal(true);
-                    }}
-                    className="btn-secondary text-sm flex items-center justify-center flex-1 sm:flex-none whitespace-nowrap"
-                  >
-                    <Plus className="h-4 w-4 mr-1" />
-                    {t('accounts.newSubAccount')}
-                  </button>
-                  <button
-                    aria-label={t('common.edit')}
-                    onClick={() => handleEditAccount(account)}
-                    className="px-3 py-2 btn-secondary"
-                  >
-                    <Pencil className="h-4 w-4" />
-                  </button>
-                  <button
-                    aria-label={t('common.delete')}
-                    onClick={() => setConfirmDeleteAccount(account)}
-                    className="btn-icon btn-icon-danger"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                </div>
+                {isOwner && (
+                  <div className="flex gap-2 flex-shrink-0">
+                    <button
+                      onClick={() => {
+                        setSelectedAccountId(account._id);
+                        resetSubAccountForm();
+                        setShowSubAccountModal(true);
+                      }}
+                      className="btn-secondary text-sm flex items-center justify-center flex-1 sm:flex-none whitespace-nowrap"
+                    >
+                      <Plus className="h-4 w-4 mr-1" />
+                      {t('accounts.newSubAccount')}
+                    </button>
+                    <button
+                      aria-label={t('common.edit')}
+                      onClick={() => handleEditAccount(account)}
+                      className="px-3 py-2 btn-secondary"
+                    >
+                      <Pencil className="h-4 w-4" />
+                    </button>
+                    <button
+                      aria-label={t('common.delete')}
+                      onClick={() => setConfirmDeleteAccount(account)}
+                      className="btn-icon btn-icon-danger"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                )}
               </div>
 
               {isExpanded && (
@@ -1048,22 +1075,24 @@ const Accounts = () => {
                                   )}
                                 </div>
                               </div>
-                              <div className="flex gap-2">
-                                <button
-                                  aria-label={t('common.edit')}
-                                  onClick={() => handleEditSubAccount(subAccount)}
-                                  className="px-3 py-2 btn-secondary"
-                                >
-                                  <Pencil className="h-4 w-4" />
-                                </button>
-                                <button
-                                  aria-label={t('common.delete')}
-                                  onClick={() => setConfirmDeleteSubAccount(subAccount)}
-                                  className="btn-icon btn-icon-danger"
-                                >
-                                  <Trash2 className="h-4 w-4" />
-                                </button>
-                              </div>
+                              {isOwner && (
+                                <div className="flex gap-2">
+                                  <button
+                                    aria-label={t('common.edit')}
+                                    onClick={() => handleEditSubAccount(subAccount)}
+                                    className="px-3 py-2 btn-secondary"
+                                  >
+                                    <Pencil className="h-4 w-4" />
+                                  </button>
+                                  <button
+                                    aria-label={t('common.delete')}
+                                    onClick={() => setConfirmDeleteSubAccount(subAccount)}
+                                    className="btn-icon btn-icon-danger"
+                                  >
+                                    <Trash2 className="h-4 w-4" />
+                                  </button>
+                                </div>
+                              )}
                             </div>
 
                             {/* Mostrar inversiones si es subcuenta de inversión y está expandida */}
@@ -1779,6 +1808,31 @@ const Accounts = () => {
                   </select>
                 </div>
                 <div>
+                  <label
+                    htmlFor="account-members"
+                    className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1"
+                  >
+                    {t('accounts.modals.sharedWith')} {t('common.optional')}
+                  </label>
+                  <input
+                    id="account-members"
+                    type="text"
+                    autoCapitalize="none"
+                    className="input-field"
+                    value={accountFormData.members}
+                    onChange={(e) =>
+                      setAccountFormData({
+                        ...accountFormData,
+                        members: e.target.value,
+                      })
+                    }
+                    placeholder={t('accounts.modals.sharedWithPlaceholder')}
+                  />
+                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+                    {t('accounts.modals.sharedWithDescription')}
+                  </p>
+                </div>
+                <div>
                   <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
                     {t('accounts.modals.bankColor')}
                   </label>
@@ -1834,6 +1888,11 @@ const Accounts = () => {
                       {t('accounts.modals.initialBalanceDescription')}
                     </p>
                   </div>
+                )}
+                {accountError && (
+                  <p role="alert" className="text-sm text-red-600 dark:text-red-400">
+                    {accountError}
+                  </p>
                 )}
                 <div className="flex gap-3 pt-4">
                   <button type="submit" className="flex-1 btn-primary">

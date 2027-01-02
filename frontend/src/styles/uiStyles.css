@@ -1,0 +1,221 @@
+/* ═══════════════════════════════════════════════════════════════════
+   SISTEMA MULTI-ESTILO LAR — 4 ESTILOS DEFINITIVOS + OSCURO APPLE
+   1. ios-studio : Cristal suave iOS 26 + cápsulas flotantes
+   2. signal     : Diagnóstico por excepciones y filtro de posiciones
+   3. monocle    : Libro mayor cerrado 1 px + carbón cálido
+   4. classic    : Base Lar con modo oscuro grafito Apple (index.css)
+   ═══════════════════════════════════════════════════════════════════ */
+
+:root {
+  --ui-accent: var(--user-color-600, #c9961a);
+  --ui-accent-rgb: var(--user-color-600-rgb, 201, 150, 26);
+  --ui-accent-soft: rgba(var(--user-color-600-rgb, 201, 150, 26), 0.11);
+  --ui-accent-border: rgba(var(--user-color-600-rgb, 201, 150, 26), 0.28);
+
+  --c-accent: var(--ui-accent);
+  --c-accent-soft: var(--ui-accent-soft);
+  --c-accent-border: var(--ui-accent-border);
+  --c-pos: #15803d;
+  --c-pos-bg: rgba(21, 128, 61, 0.09);
+  --c-neg: #c92a2a;
+  --c-neg-bg: rgba(201, 42, 42, 0.09);
+  --c-info: #2563eb;
+  --c-alt: #7c3aed;
+}
+
+html.dark {
+  --ui-accent: var(--user-color-400, #d7b053);
+  --ui-accent-rgb: var(--user-color-400-rgb, 215, 176, 83);
+  --ui-accent-soft: rgba(var(--user-color-400-rgb, 215, 176, 83), 0.14);
+  --ui-accent-border: rgba(var(--user-color-400-rgb, 215, 176, 83), 0.30);
+
+  --c-accent: var(--ui-accent);
+  --c-accent-soft: var(--ui-accent-soft);
+  --c-accent-border: var(--ui-accent-border);
+  --c-pos: #52c47d;
+  --c-pos-bg: rgba(82, 196, 125, 0.13);
+  --c-neg: #f0716b;
+  --c-neg-bg: rgba(240, 113, 107, 0.13);
+  --c-info: #66a6f8;
+  --c-alt: #aa92df;
+}
+
+/* ───────────────────────────────────────────────────────────────────
+   1 · iOS STUDIO (Cristal suave iOS 26 + cápsulas flotantes)
+   ─────────────────────────────────────────────────────────────────── */
+html[data-style='ios-studio'] {
+  --c-bg: #eef0f5;
+  --c-surface: rgba(255, 255, 255, 0.84);
+  --c-surface-solid: #ffffff;
+  --c-surface-2: rgba(118, 118, 128, 0.11);
+  --c-hover: rgba(118, 118, 128, 0.07);
+  --c-line: rgba(15, 23, 42, 0.08);
+  --c-line-strong: rgba(15, 23, 42, 0.15);
+  --c-ink-1: #161618;
+  --c-ink-2: #54545a;
+  --c-ink-3: #6e6e76;
+  --c-glass: rgba(255, 255, 255, 0.80);
+  --c-rim: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 8px 24px -14px rgba(15, 23, 42, 0.10);
+
+  --tc-bg: var(--c-bg);
+  --tc-surface: var(--c-surface-solid);
+  --tc-surface-2: #e6e8ee;
+  --tc-surface-3: #dcdfe7;
+  --tc-border: var(--c-line);
+  --tc-border-strong: var(--c-line-strong);
+  --tc-text-1: var(--c-ink-1);
+  --tc-text-2: var(--c-ink-2);
+  --tc-text-3: var(--c-ink-3);
+  --sidebar-bg: #e7e9ef;
+}
+
+html.dark[data-style='ios-studio'] {
+  --c-bg: #1a1a1d;
+  --c-surface: rgba(42, 42, 46, 0.84);
+  --c-surface-solid: #28282c;
+  --c-surface-2: rgba(255, 255, 255, 0.085);
+  --c-hover: rgba(255, 255, 255, 0.06);
+  --c-line: rgba(255, 255, 255, 0.095);
+  --c-line-strong: rgba(255, 255, 255, 0.17);
+  --c-ink-1: #f5f5f7;
+  --c-ink-2: #b4b4ba;
+  --c-ink-3: #9c9ca4;
+  --c-glass: rgba(40, 40, 44, 0.84);
+  --c-rim: inset 0 1px 0 rgba(255, 255, 255, 0.10), 0 10px 26px -14px rgba(0, 0, 0, 0.42);
+
+  --tc-bg: var(--c-bg);
+  --tc-surface: var(--c-surface-solid);
+  --tc-surface-2: #313136;
+  --tc-surface-3: #3b3b41;
+  --tc-border: var(--c-line);
+  --tc-border-strong: var(--c-line-strong);
+  --tc-text-1: var(--c-ink-1);
+  --tc-text-2: var(--c-ink-2);
+  --tc-text-3: var(--c-ink-3);
+  --sidebar-bg: #212124;
+}
+
+/* ───────────────────────────────────────────────────────────────────
+   2 · SIGNAL BRIEF (Diagnóstico por excepciones + tabla filtrable)
+   ─────────────────────────────────────────────────────────────────── */
+html[data-style='signal'] {
+  --c-bg: #f6f7f9;
+  --c-surface: #ffffff;
+  --c-surface-2: #eef0f3;
+  --c-hover: #f2f4f7;
+  --c-line: #e2e5ea;
+  --c-line-strong: #cdd2db;
+  --c-ink-1: #14161a;
+  --c-ink-2: #525864;
+  --c-ink-3: #6c7380;
+
+  --tc-bg: var(--c-bg);
+  --tc-surface: var(--c-surface);
+  --tc-surface-2: var(--c-surface-2);
+  --tc-surface-3: #e1e5eb;
+  --tc-border: var(--c-line);
+  --tc-border-strong: var(--c-line-strong);
+  --tc-text-1: var(--c-ink-1);
+  --tc-text-2: var(--c-ink-2);
+  --tc-text-3: var(--c-ink-3);
+  --sidebar-bg: #eff1f5;
+}
+
+html.dark[data-style='signal'] {
+  --c-bg: #1a1b1e;
+  --c-surface: #232529;
+  --c-surface-2: #2c2f35;
+  --c-hover: #2f3239;
+  --c-line: rgba(255, 255, 255, 0.085);
+  --c-line-strong: rgba(255, 255, 255, 0.16);
+  --c-ink-1: #f4f5f7;
+  --c-ink-2: #adb2bc;
+  --c-ink-3: #969ca8;
+
+  --tc-bg: var(--c-bg);
+  --tc-surface: var(--c-surface);
+  --tc-surface-2: var(--c-surface-2);
+  --tc-surface-3: #363a42;
+  --tc-border: var(--c-line);
+  --tc-border-strong: var(--c-line-strong);
+  --tc-text-1: var(--c-ink-1);
+  --tc-text-2: var(--c-ink-2);
+  --tc-text-3: var(--c-ink-3);
+  --sidebar-bg: #202226;
+}
+
+/* ───────────────────────────────────────────────────────────────────
+   3 · MONOCLE (Libro mayor cerrado 1 px + IBM Plex Sans + carbón cálido)
+   ─────────────────────────────────────────────────────────────────── */
+html[data-style='monocle'] {
+  --c-bg: #f9f9f7;
+  --c-surface: #ffffff;
+  --c-surface-2: #f1f0ec;
+  --c-hover: #f5f4f0;
+  --c-line: rgba(20, 20, 18, 0.10);
+  --c-line-strong: rgba(20, 20, 18, 0.20);
+  --c-ink-1: #161614;
+  --c-ink-2: #56544f;
+  --c-ink-3: #727069;
+
+  --tc-bg: var(--c-bg);
+  --tc-surface: var(--c-surface);
+  --tc-surface-2: var(--c-surface-2);
+  --tc-surface-3: #e6e4de;
+  --tc-border: var(--c-line);
+  --tc-border-strong: var(--c-line-strong);
+  --tc-text-1: var(--c-ink-1);
+  --tc-text-2: var(--c-ink-2);
+  --tc-text-3: var(--c-ink-3);
+  --sidebar-bg: #f2f1ed;
+}
+
+html.dark[data-style='monocle'] {
+  --c-bg: #1b1a19;
+  --c-surface: #242321;
+  --c-surface-2: #2e2c29;
+  --c-hover: #2c2a27;
+  --c-line: rgba(255, 250, 240, 0.09);
+  --c-line-strong: rgba(255, 250, 240, 0.18);
+  --c-ink-1: #f5f4f0;
+  --c-ink-2: #b4b1a9;
+  --c-ink-3: #9a978e;
+
+  --tc-bg: var(--c-bg);
+  --tc-surface: var(--c-surface);
+  --tc-surface-2: var(--c-surface-2);
+  --tc-surface-3: #393733;
+  --tc-border: var(--c-line);
+  --tc-border-strong: var(--c-line-strong);
+  --tc-text-1: var(--c-ink-1);
+  --tc-text-2: var(--c-ink-2);
+  --tc-text-3: var(--c-ink-3);
+  --sidebar-bg: #201f1d;
+}
+
+html[data-style='ios-studio'] body {
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'IBM Plex Sans', system-ui, sans-serif;
+}
+
+.tnum {
+  font-variant-numeric: tabular-nums;
+}
+
+.btn-accent {
+  background: var(--c-accent-soft);
+  border: 1px solid var(--c-accent-border);
+  color: var(--c-accent);
+}
+.btn-accent:hover {
+  filter: brightness(1.06);
+}
+
+/* En capturas full-page de móvil, ancla la barra inferior al pie del documento */
+html[data-capture='1'] nav.fixed.bottom-0,
+html[data-capture='1'] nav.ios-bottom-bar {
+  position: static;
+  margin-top: 1rem;
+}
+html[data-capture='1'] main {
+  padding-bottom: 1.5rem;
+}

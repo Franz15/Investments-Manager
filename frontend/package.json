@@ -1,6 +1,6 @@
 {
   "name": "investments-manager-frontend",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -11,6 +11,7 @@
     "format:check": "prettier --check \"**/*.{js,jsx,ts,tsx,json,css,md}\" --ignore-path ../.prettierignore"
   },
   "dependencies": {
+    "@number-flow/react": "^0.6.2",
     "axios": "^1.6.2",
     "country-flag-icons": "^1.6.4",
     "date-fns": "^2.30.0",

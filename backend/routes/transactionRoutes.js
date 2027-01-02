@@ -14,6 +14,13 @@ import {
   categoryMatch,
   receiptToSplits,
 } from '../services/transactionSplits.js';
+import {
+  accountScope,
+  findAccessibleSubAccount,
+  findProratedTxs,
+  subAccountShares,
+  txScope,
+} from '../services/sharedAccountService.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const uploadsDir = path.join(__dirname, '..', 'uploads', 'transactions');
@@ -63,20 +70,17 @@ router.get('/', async (req, res) => {
   try {
     const { subAccountId, accountId, startDate, endDate, type, category, business, debt } =
       req.query;
-    const query = { user: req.userId };
+    const shares = await subAccountShares(req.userId);
+    const query = await txScope(req.userId, shares);
 
     if (subAccountId) {
       query.subAccount = subAccountId;
     } else if (accountId) {
       // Si se busca por accountId, buscar transacciones directas de la cuenta o de sus subcuentas
-      const subAccounts = await SubAccount.find({
-        account: accountId,
-        user: req.userId,
+      const subAccounts = await SubAccount.find({ account: accountId });
+      query.$and.push({
+        $or: [{ account: accountId }, { subAccount: { $in: subAccounts.map((sa) => sa._id) } }],
       });
-      query.$or = [
-        { account: accountId },
-        { subAccount: { $in: subAccounts.map((sa) => sa._id) } },
-      ];
     }
 
     if (type) {
@@ -84,8 +88,7 @@ router.get('/', async (req, res) => {
     }
 
     if (category) {
-      // $and: accountId ya puede ocupar query.$or
-      query.$and = [categoryMatch(category)];
+      query.$and.push(categoryMatch(category));
     }
 
     // Filtro por negocio: "null" o "" = personal, ID = negocio específico
@@ -108,25 +111,26 @@ router.get('/', async (req, res) => {
     }
 
     const transactions = await Transaction.find(query)
-      .populate({
-        path: 'account',
-        select: 'name bankName currency',
-        match: { user: req.userId },
-      })
+      .populate({ path: 'account', select: 'name bankName currency' })
       .populate({
         path: 'subAccount',
         select: 'name type balance currency',
-        match: { user: req.userId },
-        populate: {
-          path: 'account',
-          select: 'name bankName',
-          match: { user: req.userId },
-        },
+        populate: { path: 'account', select: 'name bankName' },
       })
       .populate('business', 'name color')
-      .populate('debt', 'name type remainingAmount totalAmount')
+      .populate({
+        path: 'debt',
+        select: 'name type remainingAmount totalAmount',
+        match: { user: req.userId },
+      })
       .sort({ date: -1 });
-    res.json(transactions);
+    // `share`: parte del usuario en una cuenta conjunta, para que los totales cuadren
+    res.json(
+      transactions.map((t) => ({
+        ...t.toJSON(),
+        share: shares.get(String(t.subAccount?._id)) ?? 1,
+      }))
+    );
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
@@ -136,7 +140,7 @@ router.get('/', async (req, res) => {
 router.get('/oldest-date', async (req, res) => {
   try {
     const { business } = req.query;
-    const query = { user: req.userId };
+    const query = await txScope(req.userId);
 
     // Filtro por negocio
     if (business !== undefined) {
@@ -168,7 +172,7 @@ router.get('/oldest-date', async (req, res) => {
 router.get('/statistics/summary', async (req, res) => {
   try {
     const { startDate, endDate, type, business } = req.query;
-    const query = { user: req.userId };
+    const query = {};
 
     if (type) {
       query.type = type;
@@ -189,7 +193,7 @@ router.get('/statistics/summary', async (req, res) => {
       if (endDate) query.date.$lte = new Date(endDate);
     }
 
-    const transactions = await Transaction.find(query).lean();
+    const transactions = await findProratedTxs(req.userId, query);
 
     const totalIncome = transactions
       .filter((t) => t.type === 'income')
@@ -246,7 +250,7 @@ router.get('/statistics/summary', async (req, res) => {
 router.get('/statistics/by-period', async (req, res) => {
   try {
     const { period, startDate, endDate, business, compareWith } = req.query;
-    const query = { user: req.userId };
+    const query = {};
 
     // Filtro por negocio
     if (business !== undefined) {
@@ -323,7 +327,7 @@ router.get('/statistics/by-period', async (req, res) => {
       $gte: baseStartDate,
       $lte: baseEndDate,
     };
-    const baseTransactions = await Transaction.find(query).lean();
+    const baseTransactions = await findProratedTxs(req.userId, query);
 
     const baseData = groupByPeriod(baseTransactions, period || 'monthly');
 
@@ -335,7 +339,7 @@ router.get('/statistics/by-period', async (req, res) => {
         $gte: compareStartDate,
         $lte: compareEndDate,
       };
-      const compareTransactions = await Transaction.find(compareQuery).lean();
+      const compareTransactions = await findProratedTxs(req.userId, compareQuery);
       compareData = groupByPeriod(compareTransactions, period || 'monthly');
     }
 
@@ -364,7 +368,7 @@ router.get('/statistics/by-period', async (req, res) => {
 router.get('/statistics/by-category', async (req, res) => {
   try {
     const { startDate, endDate, type, business } = req.query;
-    const query = { user: req.userId };
+    const query = {};
 
     if (type) {
       query.type = type;
@@ -385,7 +389,7 @@ router.get('/statistics/by-category', async (req, res) => {
       if (endDate) query.date.$lte = new Date(endDate);
     }
 
-    const transactions = await Transaction.find(query).lean();
+    const transactions = await findProratedTxs(req.userId, query);
 
     const categoryStats = {};
     transactions.forEach((t) => {
@@ -428,7 +432,7 @@ router.get('/statistics/by-category', async (req, res) => {
 router.get('/statistics/by-tag', async (req, res) => {
   try {
     const { startDate, endDate, type, business } = req.query;
-    const query = { user: req.userId };
+    const query = {};
 
     if (type) query.type = type;
 
@@ -443,7 +447,7 @@ router.get('/statistics/by-tag', async (req, res) => {
     }
 
     // Only load transactions that have at least one tag (own or in a split part)
-    const transactions = await Transaction.find({
+    const transactions = await findProratedTxs(req.userId, {
       ...query,
       $or: [{ 'tags.0': { $exists: true } }, { 'splits.tags.0': { $exists: true } }],
     });
@@ -480,22 +484,16 @@ router.get('/:id', async (req, res) => {
   try {
     const transaction = await Transaction.findOne({
       _id: req.params.id,
-      user: req.userId,
+      ...(await txScope(req.userId)),
     })
-      .populate({
-        path: 'account',
-        match: { user: req.userId },
-      })
-      .populate({
-        path: 'subAccount',
-        match: { user: req.userId },
-        populate: {
-          path: 'account',
-          match: { user: req.userId },
-        },
-      })
+      .populate('account')
+      .populate({ path: 'subAccount', populate: { path: 'account' } })
       .populate('business', 'name color')
-      .populate('debt', 'name type remainingAmount totalAmount monthlyPayment');
+      .populate({
+        path: 'debt',
+        select: 'name type remainingAmount totalAmount monthlyPayment',
+        match: { user: req.userId },
+      });
     if (!transaction) {
       return res.status(404).json({ message: 'Movimiento no encontrado' });
     }
@@ -520,10 +518,7 @@ router.post('/', async (req, res) => {
 
     // Si se proporciona subAccount, usarla directamente
     if (req.body.subAccount) {
-      targetSubAccount = await SubAccount.findOne({
-        _id: req.body.subAccount,
-        user: req.userId,
-      });
+      targetSubAccount = await findAccessibleSubAccount(req.userId, req.body.subAccount);
       if (!targetSubAccount) {
         return res.status(404).json({ message: 'Subcuenta no encontrada' });
       }
@@ -532,7 +527,7 @@ router.post('/', async (req, res) => {
     else if (req.body.account) {
       const account = await Account.findOne({
         _id: req.body.account,
-        user: req.userId,
+        ...accountScope(req.userId),
       });
       if (!account) {
         return res.status(404).json({ message: 'Cuenta no encontrada' });
@@ -541,14 +536,13 @@ router.post('/', async (req, res) => {
       // Buscar una subcuenta de tipo cash en esta cuenta
       targetSubAccount = await SubAccount.findOne({
         account: req.body.account,
-        user: req.userId,
         type: 'cash',
       });
 
-      // Si no existe, crear una autom?ticamente
+      // Si no existe, crear una autom?ticamente (del dueño de la cuenta)
       if (!targetSubAccount) {
         targetSubAccount = new SubAccount({
-          user: req.userId,
+          user: account.user,
           account: req.body.account,
           name: 'Cuenta Principal',
           type: 'cash',
@@ -568,7 +562,7 @@ router.post('/', async (req, res) => {
     const transaction = new Transaction({
       ...req.body,
       user: req.userId,
-      account: req.body.account || targetSubAccount.account,
+      account: targetSubAccount.account || req.body.account,
       subAccount: targetSubAccount._id,
     });
     const savedTransaction = await transaction.save();
@@ -601,7 +595,11 @@ router.post('/', async (req, res) => {
     const populatedTransaction = await Transaction.findById(savedTransaction._id)
       .populate({ path: 'account' })
       .populate({ path: 'subAccount', populate: { path: 'account' } })
-      .populate('debt', 'name type remainingAmount totalAmount monthlyPayment');
+      .populate({
+        path: 'debt',
+        select: 'name type remainingAmount totalAmount monthlyPayment',
+        match: { user: req.userId },
+      });
     res.status(201).json(populatedTransaction);
   } catch (error) {
     res.status(400).json({ message: error.message });
@@ -614,7 +612,7 @@ router.put('/:id', async (req, res) => {
     // Obtener la transacción original antes de actualizarla
     const oldTransaction = await Transaction.findOne({
       _id: req.params.id,
-      user: req.userId,
+      ...(await txScope(req.userId)),
     });
     if (!oldTransaction) {
       return res.status(404).json({ message: 'Movimiento no encontrado' });
@@ -637,6 +635,9 @@ router.put('/:id', async (req, res) => {
         .json({ message: 'Quita el ticket o desdivide el movimiento antes de cambiar su importe' });
     }
 
+    // La deuda es del autor: un cotitular ni la ve ni la cambia
+    if (oldTransaction.user !== req.userId) delete req.body.debt;
+
     // Valores nuevos (o los antiguos si no se proporcionaron)
     const newType = req.body.type || oldTransaction.type;
     const newAmount = req.body.amount !== undefined ? req.body.amount : oldTransaction.amount;
@@ -644,10 +645,7 @@ router.put('/:id', async (req, res) => {
     const newSubAccountId = req.body.subAccount || oldTransaction.subAccount;
 
     // Revertir el balance de la subcuenta original
-    const oldSubAccount = await SubAccount.findOne({
-      _id: oldTransaction.subAccount,
-      user: req.userId,
-    });
+    const oldSubAccount = await findAccessibleSubAccount(req.userId, oldTransaction.subAccount);
     if (oldSubAccount) {
       if (oldTransaction.type === 'income') {
         oldSubAccount.balance -= oldTransaction.amount;
@@ -660,15 +658,12 @@ router.put('/:id', async (req, res) => {
     // Obtener la nueva subcuenta
     let newSubAccount = null;
     if (newSubAccountId) {
-      newSubAccount = await SubAccount.findOne({
-        _id: newSubAccountId,
-        user: req.userId,
-      });
+      newSubAccount = await findAccessibleSubAccount(req.userId, newSubAccountId);
     } else if (newAccountId) {
       // Si se proporciona account pero no subAccount, buscar o crear una subcuenta de tipo cash
       const account = await Account.findOne({
         _id: newAccountId,
-        user: req.userId,
+        ...accountScope(req.userId),
       });
       if (!account) {
         // Revertir el cambio en la subcuenta original
@@ -686,14 +681,13 @@ router.put('/:id', async (req, res) => {
       // Buscar una subcuenta de tipo cash en esta cuenta
       newSubAccount = await SubAccount.findOne({
         account: newAccountId,
-        user: req.userId,
         type: 'cash',
       });
 
-      // Si no existe, crear una automáticamente
+      // Si no existe, crear una automáticamente (del dueño de la cuenta)
       if (!newSubAccount) {
         newSubAccount = new SubAccount({
-          user: req.userId,
+          user: account.user,
           account: newAccountId,
           name: 'Cuenta Principal',
           type: 'cash',
@@ -752,32 +746,33 @@ router.put('/:id', async (req, res) => {
     const oldAmount = oldTransaction.amount;
     const newAmountVal = req.body.amount !== undefined ? parseFloat(req.body.amount) : oldAmount;
 
+    // La deuda es del autor de la transacción (puede editarla un cotitular)
     if (oldDebtId && oldTransaction.type === 'expense') {
-      await reverseDebtPayment(oldDebtId, req.userId, oldAmount);
+      await reverseDebtPayment(oldDebtId, oldTransaction.user, oldAmount);
     }
     if (newDebtId && (req.body.type || oldTransaction.type) === 'expense') {
-      await applyDebtPayment(newDebtId, req.userId, newAmountVal);
+      await applyDebtPayment(newDebtId, oldTransaction.user, newAmountVal);
     }
 
-    // Actualizar la transacción
+    // Actualizar la transacción (el autor no cambia)
     const updateData = {
       ...req.body,
-      account: newAccountId || oldTransaction.account,
+      user: oldTransaction.user,
+      account: newSubAccount.account || newAccountId || oldTransaction.account,
       subAccount: newSubAccount._id,
     };
-    const transaction = await Transaction.findOneAndUpdate(
-      { _id: req.params.id, user: req.userId },
-      updateData,
-      { new: true, runValidators: true }
-    )
-      .populate({ path: 'account', match: { user: req.userId } })
-      .populate({
-        path: 'subAccount',
-        match: { user: req.userId },
-        populate: { path: 'account', match: { user: req.userId } },
-      })
+    const transaction = await Transaction.findOneAndUpdate({ _id: req.params.id }, updateData, {
+      new: true,
+      runValidators: true,
+    })
+      .populate('account')
+      .populate({ path: 'subAccount', populate: { path: 'account' } })
       .populate('business', 'name color')
-      .populate('debt', 'name type remainingAmount totalAmount monthlyPayment');
+      .populate({
+        path: 'debt',
+        select: 'name type remainingAmount totalAmount monthlyPayment',
+        match: { user: req.userId },
+      });
     if (!transaction) {
       return res.status(404).json({ message: 'Movimiento no encontrado' });
     }
@@ -793,7 +788,10 @@ router.put('/:id', async (req, res) => {
 // (o la categoría del movimiento si solo hay una). items: [] borra el ticket y no toca las partes.
 router.put('/:id/receipt', async (req, res) => {
   try {
-    const transaction = await Transaction.findOne({ _id: req.params.id, user: req.userId });
+    const transaction = await Transaction.findOne({
+      _id: req.params.id,
+      ...(await txScope(req.userId)),
+    });
     if (!transaction) {
       return res.status(404).json({ message: 'Movimiento no encontrado' });
     }
@@ -815,18 +813,18 @@ router.put('/:id/receipt', async (req, res) => {
     }
 
     const updated = await Transaction.findOneAndUpdate(
-      { _id: req.params.id, user: req.userId },
+      { _id: req.params.id, ...(await txScope(req.userId)) },
       update,
       { new: true, runValidators: true }
     )
-      .populate({ path: 'account', match: { user: req.userId } })
-      .populate({
-        path: 'subAccount',
-        match: { user: req.userId },
-        populate: { path: 'account', match: { user: req.userId } },
-      })
+      .populate('account')
+      .populate({ path: 'subAccount', populate: { path: 'account' } })
       .populate('business', 'name color')
-      .populate('debt', 'name type remainingAmount totalAmount monthlyPayment');
+      .populate({
+        path: 'debt',
+        select: 'name type remainingAmount totalAmount monthlyPayment',
+        match: { user: req.userId },
+      });
     res.json(updated);
   } catch (error) {
     res.status(400).json({ message: error.message });
@@ -837,7 +835,10 @@ router.put('/:id/receipt', async (req, res) => {
 // Solo cambia `splits`: ni balance de subcuenta, ni deuda, ni externalId.
 router.put('/:id/splits', async (req, res) => {
   try {
-    const transaction = await Transaction.findOne({ _id: req.params.id, user: req.userId });
+    const transaction = await Transaction.findOne({
+      _id: req.params.id,
+      ...(await txScope(req.userId)),
+    });
     if (!transaction) {
       return res.status(404).json({ message: 'Movimiento no encontrado' });
     }
@@ -853,18 +854,18 @@ router.put('/:id/splits', async (req, res) => {
     }
 
     const updated = await Transaction.findOneAndUpdate(
-      { _id: req.params.id, user: req.userId },
+      { _id: req.params.id, ...(await txScope(req.userId)) },
       { splits },
       { new: true, runValidators: true }
     )
-      .populate({ path: 'account', match: { user: req.userId } })
-      .populate({
-        path: 'subAccount',
-        match: { user: req.userId },
-        populate: { path: 'account', match: { user: req.userId } },
-      })
+      .populate('account')
+      .populate({ path: 'subAccount', populate: { path: 'account' } })
       .populate('business', 'name color')
-      .populate('debt', 'name type remainingAmount totalAmount monthlyPayment');
+      .populate({
+        path: 'debt',
+        select: 'name type remainingAmount totalAmount monthlyPayment',
+        match: { user: req.userId },
+      });
     res.json(updated);
   } catch (error) {
     res.status(400).json({ message: error.message });
@@ -876,7 +877,7 @@ router.delete('/:id', async (req, res) => {
   try {
     const transaction = await Transaction.findOne({
       _id: req.params.id,
-      user: req.userId,
+      ...(await txScope(req.userId)),
     });
 
     if (!transaction) {
@@ -885,10 +886,7 @@ router.delete('/:id', async (req, res) => {
 
     // Revertir balance de la subcuenta (verificar que pertenece al usuario)
     if (transaction.subAccount) {
-      const subAccount = await SubAccount.findOne({
-        _id: transaction.subAccount,
-        user: req.userId,
-      });
+      const subAccount = await findAccessibleSubAccount(req.userId, transaction.subAccount);
       if (subAccount) {
         if (transaction.type === 'income') {
           subAccount.balance -= transaction.amount;
@@ -901,7 +899,7 @@ router.delete('/:id', async (req, res) => {
 
     // Si la transacción estaba vinculada a una deuda, restaurar el importe pendiente
     if (transaction.debt && transaction.type === 'expense') {
-      await reverseDebtPayment(transaction.debt, req.userId, transaction.amount);
+      await reverseDebtPayment(transaction.debt, transaction.user, transaction.amount);
     }
 
     await Transaction.findByIdAndDelete(req.params.id);
@@ -918,7 +916,10 @@ router.post('/:id/image', upload.single('image'), async (req, res) => {
       return res.status(400).json({ message: 'No se ha enviado ninguna imagen' });
     }
 
-    const transaction = await Transaction.findOne({ _id: req.params.id, user: req.userId });
+    const transaction = await Transaction.findOne({
+      _id: req.params.id,
+      ...(await txScope(req.userId)),
+    });
     if (!transaction) {
       fs.unlinkSync(req.file.path);
       return res.status(404).json({ message: 'Movimiento no encontrado' });
@@ -947,7 +948,10 @@ router.post('/:id/image', upload.single('image'), async (req, res) => {
 // DELETE eliminar imagen de una transacción
 router.delete('/:id/image', async (req, res) => {
   try {
-    const transaction = await Transaction.findOne({ _id: req.params.id, user: req.userId });
+    const transaction = await Transaction.findOne({
+      _id: req.params.id,
+      ...(await txScope(req.userId)),
+    });
     if (!transaction) return res.status(404).json({ message: 'Movimiento no encontrado' });
 
     if (transaction.imageUrl) {

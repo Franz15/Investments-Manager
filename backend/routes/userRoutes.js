@@ -1,6 +1,8 @@
 import express from 'express';
 import bcrypt from 'bcryptjs';
 import User from '../models/User.js';
+import Account from '../models/Account.js';
+import RecurringTransaction from '../models/RecurringTransaction.js';
 import { authenticateToken } from '../middleware/authMiddleware.js';
 import { requireAdmin } from '../middleware/adminMiddleware.js';
 import { MODULES } from '../middleware/moduleMiddleware.js';
@@ -217,6 +219,30 @@ router.patch('/me/color', async (req, res) => {
   }
 });
 
+// PATCH actualizar estilo de interfaz del usuario
+router.patch('/me/style', async (req, res) => {
+  try {
+    const { uiStyle } = req.body;
+    const validStyles = ['ios-studio', 'signal', 'monocle', 'classic'];
+
+    if (!uiStyle || !validStyles.includes(uiStyle)) {
+      return res.status(400).json({
+        message: `Estilo no válido. Use uno de: ${validStyles.join(', ')}`,
+      });
+    }
+
+    const user = await User.findOneAndUpdate({ id: req.userId }, { uiStyle }, { new: true });
+
+    if (!user) {
+      return res.status(404).json({ message: 'Usuario no encontrado' });
+    }
+
+    res.json(user);
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+});
+
 // PATCH cambiar contraseña del usuario
 router.patch('/me/password', async (req, res) => {
   try {
@@ -288,6 +314,9 @@ router.delete('/:userId', requireAdmin, async (req, res) => {
     }
 
     await User.deleteOne({ id: userId });
+    // Deja de contar como cotitular: si no, los demás verían una parte menor
+    await Account.updateMany({ members: userId }, { $pull: { members: userId } });
+    await RecurringTransaction.updateMany({ user: userId }, { isActive: false });
     res.json({ message: 'Usuario eliminado correctamente', userId });
   } catch (error) {
     console.error('Error al eliminar usuario:', error);

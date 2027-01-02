@@ -1,9 +1,9 @@
 import express from 'express';
 import Budget from '../models/Budget.js';
 import Category from '../models/Category.js';
-import Transaction from '../models/Transaction.js';
 import { authenticateToken } from '../middleware/authMiddleware.js';
 import { amountInCategory, categoryMatch } from '../services/transactionSplits.js';
+import { findProratedTxs } from '../services/sharedAccountService.js';
 
 const router = express.Router();
 
@@ -60,8 +60,7 @@ router.get('/:id', async (req, res) => {
     const startDate = budget.startDate;
     const endDate = budget.endDate || new Date();
 
-    const transactions = await Transaction.find({
-      user: req.userId,
+    const transactions = await findProratedTxs(req.userId, {
       ...categoryMatch(budget.category.name),
       type: 'expense',
       date: { $gte: startDate, $lte: endDate },
@@ -107,8 +106,7 @@ router.get('/statistics/overview', async (req, res) => {
         const budgetStartDate = budget.startDate;
         const budgetEndDate = budget.endDate || new Date();
 
-        const transactions = await Transaction.find({
-          user: req.userId,
+        const transactions = await findProratedTxs(req.userId, {
           ...categoryMatch(budget.category.name),
           type: 'expense',
           date: { $gte: budgetStartDate, $lte: budgetEndDate },

@@ -2,6 +2,7 @@ import cron from 'node-cron';
 import RecurringTransaction from '../models/RecurringTransaction.js';
 import Transaction from '../models/Transaction.js';
 import { syncAllActiveConnections } from '../services/bankSyncService.js';
+import { findAccessibleSubAccount } from '../services/sharedAccountService.js';
 
 function advanceDate(date, frequency) {
   const d = new Date(date);
@@ -45,6 +46,12 @@ export async function processRecurringTransactions() {
   let created = 0;
   for (const rt of due) {
     try {
+      if (rt.subAccount && !(await findAccessibleSubAccount(rt.user, rt.subAccount))) {
+        rt.isActive = false;
+        await rt.save();
+        continue;
+      }
+
       await Transaction.create({
         user: rt.user,
         subAccount: rt.subAccount,

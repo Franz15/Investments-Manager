@@ -54,7 +54,9 @@ import LoadingSpinner from '../components/LoadingSpinner';
 import QuickTransactionForm from '../components/QuickTransactionForm';
 import TransactionDetailModal from '../components/TransactionDetailModal';
 import { useTranslation } from '../contexts/TranslationContext';
+import { useUser } from '../contexts/UserContext';
 import { formatDecimal, numberFormat } from '../utils/format';
+import { forecastDiff } from '../utils/forecastDiff';
 
 /* ─── business context (shared by all tabs) ──────── */
 const FinancesCtx = createContext(null); // null = personal
@@ -88,7 +90,7 @@ const CAT_COLORS = [
 
 /* ─── ProgressBar ─────────────────────────────────── */
 const ProgressBar = ({ pct, color }) => {
-  const c = color || (pct >= 100 ? '#dc2626' : pct >= 80 ? '#d97706' : 'var(--user-color-600)');
+  const c = color || (pct > 100.01 ? '#dc2626' : pct >= 80 ? '#d97706' : 'var(--user-color-600)');
   return (
     <div className="w-full bg-gray-100 dark:bg-gray-800 rounded-full h-1.5">
       <div
@@ -368,6 +370,7 @@ const ForecastModal = ({ open, forecast, categories, onSave, onClose }) => {
 ═══════════════════════════════════════════════════ */
 const TransactionsTab = memo(({ month }) => {
   const { t } = useTranslation();
+  const { currentUser } = useUser();
   const biz = useFinancesBiz();
   const [transactions, setTransactions] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -423,10 +426,10 @@ const TransactionsTab = memo(({ month }) => {
 
   const totalIncome = filtered
     .filter((tx) => tx.type === 'income')
-    .reduce((s, tx) => s + tx.amount, 0);
+    .reduce((s, tx) => s + tx.amount * (tx.share ?? 1), 0);
   const totalExpense = filtered
     .filter((tx) => tx.type === 'expense')
-    .reduce((s, tx) => s + tx.amount, 0);
+    .reduce((s, tx) => s + tx.amount * (tx.share ?? 1), 0);
 
   const TypeIcon = ({ type, size = 'sm' }) => {
     const cls = size === 'sm' ? 'h-3.5 w-3.5' : 'h-4 w-4';
@@ -527,8 +530,16 @@ const TransactionsTab = memo(({ month }) => {
                       <p className="text-sm text-gray-800 dark:text-gray-200 truncate">
                         {tx.description || tx.category || '—'}
                       </p>
-                      {tx.category && (
-                        <p className="text-xs text-gray-400 truncate">{tx.category}</p>
+                      {(tx.category || (tx.user && tx.user !== currentUser?.id)) && (
+                        <p className="text-xs text-gray-400 truncate">
+                          {tx.category}
+                          {tx.user && tx.user !== currentUser?.id && (
+                            <span>
+                              {tx.category ? ' · ' : ''}
+                              {tx.user}
+                            </span>
+                          )}
+                        </p>
                       )}
                     </div>
                     <p
@@ -1119,11 +1130,15 @@ const ForecastBudgetView = ({ month, triggerAdd, onAddDone }) => {
         : f.category?.name
           ? spentIn(f.category.name)
           : 0;
-    // Diferencia a favor: gastar menos de lo previsto o cobrar/apartar más es positivo (verde).
-    // Rojo solo al pasarse de un gasto; lo que falta por cobrar o apartar, en gris.
-    const diff = f.type === 'expense' ? planned - actual : actual - planned;
+    // Verde lo que sobra, gris lo pendiente, rojo solo al pasarse de un gasto
+    const diff = forecastDiff({
+      type: f.type,
+      planned,
+      actual,
+      closed: endOfMonth(month) < new Date(),
+    });
     const pct = planned > 0 ? (actual / planned) * 100 : 0;
-    const isOver = f.type === 'expense' && diff < 0;
+    const isOver = f.type === 'expense' && actual - planned > 0.005;
     const diffCls =
       diff > 0
         ? 'text-emerald-600 dark:text-emerald-400 font-semibold'
@@ -1219,7 +1234,7 @@ const ForecastBudgetView = ({ month, triggerAdd, onAddDone }) => {
             label: t('forecasts.unassigned'),
             planned: unassigned,
             accent:
-              Math.abs(unassigned) < 0.005 ? '#9ca3af' : unassigned < 0 ? '#dc2626' : '#d97706',
+              Math.abs(unassigned) < 0.005 ? '#9ca3af' : unassigned < 0 ? '#dc2626' : '#10b981',
             warn: unassigned < -0.005,
           },
         ].map(({ label, planned, actual, accent, warn }) => (
@@ -2291,6 +2306,7 @@ const TransactionsTabWithAdd = ({ month, triggerAdd, onAddDone }) => {
     }
   }, [triggerAdd]);
   const { t } = useTranslation();
+  const { currentUser } = useUser();
   const [transactions, setTransactions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [typeFilter, setTypeFilter] = useState('all');
@@ -2386,10 +2402,10 @@ const TransactionsTabWithAdd = ({ month, triggerAdd, onAddDone }) => {
 
   const totalIncome = filtered
     .filter((tx) => tx.type === 'income')
-    .reduce((s, tx) => s + amountInFilter(tx), 0);
+    .reduce((s, tx) => s + amountInFilter(tx) * (tx.share ?? 1), 0);
   const totalExpense = filtered
     .filter((tx) => tx.type === 'expense')
-    .reduce((s, tx) => s + amountInFilter(tx), 0);
+    .reduce((s, tx) => s + amountInFilter(tx) * (tx.share ?? 1), 0);
 
   const TYPES = [
     { key: 'all', label: t('transactions.filterAll') || 'Todo' },
@@ -2512,10 +2528,19 @@ const TransactionsTabWithAdd = ({ month, triggerAdd, onAddDone }) => {
                       {tx.splits?.length ? (
                         <p className="text-xs text-gray-400 truncate">
                           {tx.splits.map((p) => `${p.category} ${fmt(p.amount)}`).join(' · ')}
+                          {tx.user && tx.user !== currentUser?.id && ` · ${tx.user}`}
                         </p>
                       ) : (
-                        tx.category && (
-                          <p className="text-xs text-gray-400 truncate">{tx.category}</p>
+                        (tx.category || (tx.user && tx.user !== currentUser?.id)) && (
+                          <p className="text-xs text-gray-400 truncate">
+                            {tx.category}
+                            {tx.user && tx.user !== currentUser?.id && (
+                              <span>
+                                {tx.category ? ' · ' : ''}
+                                {tx.user}
+                              </span>
+                            )}
+                          </p>
                         )
                       )}
                     </div>
