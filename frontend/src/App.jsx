@@ -1,7 +1,8 @@
-import { lazy } from 'react';
+import { lazy, useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
-import { ThemeProvider } from './contexts/ThemeContext';
+import { ThemeProvider, useTheme } from './contexts/ThemeContext';
 import { UserProvider, useUser } from './contexts/UserContext';
+import { useUserColor } from './hooks/useUserColor';
 import { TranslationProvider } from './contexts/TranslationContext';
 import { BusinessProvider } from './contexts/BusinessContext';
 import Layout from './components/Layout';
@@ -49,9 +50,7 @@ function AppRoutes() {
         path="/"
         element={
           <ProtectedRoute>
-            <Layout>
-              <Dashboard />
-            </Layout>
+            <Dashboard />
           </ProtectedRoute>
         }
       />
@@ -199,10 +198,27 @@ function AppRoutes() {
   );
 }
 
+function UserAppearanceSync() {
+  useUserColor();
+  const { currentUser } = useUser();
+  const { setUiStyle } = useTheme();
+
+  useEffect(() => {
+    const queryStyle =
+      typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('style') : null;
+    if (!queryStyle && currentUser?.uiStyle) {
+      setUiStyle(currentUser.uiStyle);
+    }
+  }, [currentUser?.uiStyle, setUiStyle]);
+
+  return null;
+}
+
 function App() {
   return (
     <ThemeProvider>
       <UserProvider>
+        <UserAppearanceSync />
         <TranslationProvider>
           <BusinessProvider>
             <Router>

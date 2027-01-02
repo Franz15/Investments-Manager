@@ -82,16 +82,22 @@
   }
 
   .dark {
-    --tc-bg: #111315;
-    --tc-surface: #191c1f;
-    --tc-surface-2: #24282c;
-    --tc-surface-3: #30353a;
-    --tc-border: #2a2e33;
-    --tc-border-strong: #3d434a;
+    /* Grafito Apple neutro: sin negro puro ni tinte azulado eléctrico */
+    --tc-bg: #1c1c1e;
+    --tc-surface: #242426;
+    --tc-surface-2: #2c2c2e;
+    --tc-surface-3: #363638;
+    --tc-border: rgba(255, 255, 255, 0.08);
+    --tc-border-strong: rgba(255, 255, 255, 0.15);
 
-    --tc-text-1: #eceef0;
-    --tc-text-2: #a4abb3;
-    --tc-text-3: #8a919a;
+    --tc-text-1: #f5f5f7;
+    --tc-text-2: #aeaeb2;
+    --tc-text-3: #98989f;
+
+    --tc-success: #52c47d;
+    --tc-danger: #f0716b;
+    --tc-warning: #e5a54b;
+    --tc-info: #66a6f8;
   }
 
   /* ── Base resets ─────────────────────────────────────────────── */

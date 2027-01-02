@@ -2,6 +2,70 @@ import { createContext, useContext, useState, useEffect } from 'react';
 
 const ThemeContext = createContext();
 
+export const UI_STYLES = [
+  {
+    id: 'ios-studio',
+    name: 'iOS Studio',
+    subtitle: 'Cristal suave',
+    description: 'Cápsulas flotantes esmeriladas y navegación iOS en móvil.',
+    swatches: {
+      light: ['#eef0f5', '#ffffff', '#161618'],
+      dark: ['#1a1a1d', '#2a2a2e', '#f5f5f7'],
+    },
+  },
+  {
+    id: 'signal',
+    name: 'Signal Brief',
+    subtitle: 'Por excepciones',
+    description: 'Titular diagnóstico, bandeja de 3 señales y filtro de posiciones.',
+    swatches: {
+      light: ['#f6f7f9', '#ffffff', '#14161a'],
+      dark: ['#1a1b1e', '#232529', '#f4f5f7'],
+    },
+  },
+  {
+    id: 'monocle',
+    name: 'Monocle',
+    subtitle: 'Libro mayor 1 px',
+    description: 'Cuadrícula arquitectónica cerrada y carbón cálido en oscuro.',
+    swatches: {
+      light: ['#f9f9f7', '#ffffff', '#161614'],
+      dark: ['#1b1a19', '#242321', '#f5f4f0'],
+    },
+  },
+  {
+    id: 'classic',
+    name: 'Clásico',
+    subtitle: 'Lar base',
+    description: 'El diseño original de Lar con el modo oscuro grafito Apple.',
+    swatches: {
+      light: ['#f4f5f6', '#ffffff', '#16181b'],
+      dark: ['#1c1c1e', '#242426', '#f5f5f7'],
+    },
+  },
+];
+
+const VALID_STYLE_IDS = new Set(UI_STYLES.map((s) => s.id));
+
+export function resolveInitialStyle() {
+  if (typeof window === 'undefined') return 'ios-studio';
+  const params = new URLSearchParams(window.location.search);
+  const rawQuery = params.get('style');
+  if (rawQuery && VALID_STYLE_IDS.has(rawQuery)) return rawQuery;
+  try {
+    const storedUser = localStorage.getItem('currentUser');
+    if (storedUser) {
+      const userStyle = JSON.parse(storedUser)?.uiStyle;
+      if (userStyle && VALID_STYLE_IDS.has(userStyle)) return userStyle;
+    }
+  } catch {
+    // ignorar localStorage corrupto
+  }
+  const saved = localStorage.getItem('uiStyle');
+  if (saved && VALID_STYLE_IDS.has(saved)) return saved;
+  return 'ios-studio';
+}
+
 export const useTheme = () => {
   const context = useContext(ThemeContext);
   if (!context) {
@@ -12,47 +76,61 @@ export const useTheme = () => {
 
 export const ThemeProvider = ({ children }) => {
   const [isDark, setIsDark] = useState(() => {
-    // Verificar si hay una preferencia guardada
     if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem('theme');
+      const urlTheme = new URLSearchParams(window.location.search).get('theme');
+      const saved =
+        urlTheme === 'dark' || urlTheme === 'light' ? urlTheme : localStorage.getItem('theme');
       if (saved) {
         const isDarkMode = saved === 'dark';
-        // Aplicar inmediatamente al DOM
-        if (isDarkMode) {
-          document.documentElement.classList.add('dark');
-        } else {
-          document.documentElement.classList.remove('dark');
-        }
+        document.documentElement.classList.toggle('dark', isDarkMode);
         return isDarkMode;
       }
-      // Verificar preferencia del sistema
       const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-      if (prefersDark) {
-        document.documentElement.classList.add('dark');
-      }
+      document.documentElement.classList.toggle('dark', prefersDark);
       return prefersDark;
     }
     return false;
   });
 
+  const [uiStyle, setUiStyleState] = useState(() => {
+    const initial = resolveInitialStyle();
+    if (typeof document !== 'undefined') {
+      document.documentElement.dataset.style = initial;
+    }
+    return initial;
+  });
+
   useEffect(() => {
-    // Aplicar clase al documento
     const root = document.documentElement;
-
-    // Remover primero para evitar duplicados
     root.classList.remove('dark', 'light');
-
     if (isDark) {
       root.classList.add('dark');
     }
-
-    // Guardar preferencia en localStorage
     localStorage.setItem('theme', isDark ? 'dark' : 'light');
   }, [isDark]);
 
-  const toggleTheme = () => {
-    setIsDark((prev) => !prev);
+  useEffect(() => {
+    document.documentElement.dataset.style = uiStyle;
+    const params =
+      typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+    if (params?.get('capture') !== '1' && !params?.get('style')) {
+      localStorage.setItem('uiStyle', uiStyle);
+    }
+  }, [uiStyle]);
+
+  const toggleTheme = () => setIsDark((prev) => !prev);
+  const setTheme = (dark) => setIsDark(Boolean(dark));
+  const setUiStyle = (next) => {
+    if (VALID_STYLE_IDS.has(next)) {
+      setUiStyleState(next);
+    }
   };
 
-  return <ThemeContext.Provider value={{ isDark, toggleTheme }}>{children}</ThemeContext.Provider>;
+  return (
+    <ThemeContext.Provider
+      value={{ isDark, toggleTheme, setTheme, uiStyle, setUiStyle, uiStyles: UI_STYLES }}
+    >
+      {children}
+    </ThemeContext.Provider>
+  );
 };

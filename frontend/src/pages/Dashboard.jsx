@@ -26,6 +26,10 @@ import { useNavigate } from 'react-router-dom';
 import { useTranslation } from '../contexts/TranslationContext';
 import { useTheme } from '../contexts/ThemeContext';
 import { formatPrice, numberFormat, formatDecimal } from '../utils/format';
+import Layout from '../components/Layout';
+import DashboardIOSStudio from '../components/dashboard/DashboardIOSStudio';
+import DashboardSignalBrief from '../components/dashboard/DashboardSignalBrief';
+import DashboardMonocle from '../components/dashboard/DashboardMonocle';
 
 // Esta función se moverá dentro del componente para usar traducciones
 
@@ -74,7 +78,7 @@ const ChartTooltip = ({ active, payload, label, labelLabel = 'Fecha', valueForma
 
 const Dashboard = () => {
   const { t } = useTranslation();
-  const { isDark } = useTheme();
+  const { isDark, uiStyle } = useTheme();
   const [stats, setStats] = useState(null);
   const [balanceChart, setBalanceChart] = useState([]);
   const [investmentsEvolution, setInvestmentsEvolution] = useState([]);
@@ -397,7 +401,7 @@ const Dashboard = () => {
       ] = await Promise.all([
         api.get('/dashboard/stats', { params }),
         api.get('/dashboard/balance-daily', { params }),
-        api.get('/investment-history/evolution?months=6'),
+        api.get('/investment-history/evolution?months=6', { params }),
         api.get('/dashboard/distribution-by-asset-class', { params }),
         api.get('/dashboard/distribution-by-asset-type', { params }),
         api.get('/dashboard/investments-detailed', { params }),
@@ -544,9 +548,36 @@ const Dashboard = () => {
         ]
       : [];
 
+  const redesignProps = {
+    stats,
+    balanceChart,
+    investmentsEvolution,
+    distributionByAssetClass,
+    distributionByAssetType,
+    investmentsDetailed,
+    distributionByBank,
+    performance,
+    contributedCapital,
+    accumulatedReturn,
+    accumulatedReturnPercent,
+    includeBusinessAccounts,
+    setIncludeBusinessAccounts,
+    onOpenBalanceModal: () => setShowBalanceTooltip(true),
+    onSelectInvestment: (inv) => handleTreemapClick({ data: inv, isLeaf: true }),
+    isDark,
+    isMobile,
+    t,
+  };
+
   return (
-    <div className="space-y-6">
-      <div className="mb-2 flex flex-col gap-3 sm:flex-row sm:justify-between sm:items-start">
+    <>
+      {uiStyle === 'ios-studio' && <DashboardIOSStudio {...redesignProps} />}
+      {uiStyle === 'signal' && <DashboardSignalBrief {...redesignProps} />}
+      {uiStyle === 'monocle' && <DashboardMonocle {...redesignProps} />}
+      {uiStyle === 'classic' && (
+        <Layout>
+          <div className="space-y-6">
+          <div className="mb-2 flex flex-col gap-3 sm:flex-row sm:justify-between sm:items-start">
         <div>
           <h1 className="text-2xl font-semibold text-gray-900 dark:text-gray-100 mb-2 tracking-tight">
             {t('dashboard.title')}
@@ -1526,6 +1557,9 @@ const Dashboard = () => {
             </table>
           </div>
         </div>
+      )}
+          </div>
+        </Layout>
       )}
 
       {/* Tooltip/Modal del Balance Total */}
@@ -2518,7 +2552,7 @@ const Dashboard = () => {
           </div>,
           document.body
         )}
-    </div>
+    </>
   );
 };
 

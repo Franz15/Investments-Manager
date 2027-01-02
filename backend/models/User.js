@@ -27,6 +27,11 @@ const userSchema = new mongoose.Schema(
       default: 'es',
       enum: ['es', 'cat'],
     },
+    uiStyle: {
+      type: String,
+      default: 'ios-studio',
+      enum: ['ios-studio', 'signal', 'monocle', 'classic'],
+    },
     password: {
       type: String,
       required: true,

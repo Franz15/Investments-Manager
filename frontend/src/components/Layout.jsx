@@ -19,7 +19,6 @@ import {
 import { useState, useEffect, Suspense } from 'react';
 import LoadingSpinner from './LoadingSpinner';
 import { useUser } from '../contexts/UserContext';
-import { useUserColor } from '../hooks/useUserColor';
 import { useTranslation } from '../contexts/TranslationContext';
 import { useBusiness } from '../contexts/BusinessContext';
 import ThemeToggle from './ThemeToggle';
@@ -60,8 +59,6 @@ const Layout = ({ children }) => {
   const [businessesExpanded, setBusinessesExpanded] = useState(() =>
     JSON.parse(localStorage.getItem('businessesExpanded') ?? 'false')
   );
-
-  useUserColor(); // applies --user-color-* CSS vars
 
   useEffect(() => {
     localStorage.setItem('sidebarCollapsed', JSON.stringify(sidebarCollapsed));

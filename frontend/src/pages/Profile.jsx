@@ -1,9 +1,10 @@
 import { useUser } from '../contexts/UserContext';
 import { useNavigate } from 'react-router-dom';
-import { User, LogOut, ChevronDown, ChevronUp, Lock, Eye, EyeOff } from 'lucide-react';
+import { User, LogOut, ChevronDown, ChevronUp, Lock, Eye, EyeOff, Sun, Moon, LayoutGrid } from 'lucide-react';
 import { useState } from 'react';
 import api from '../services/api';
 import { useTranslation } from '../contexts/TranslationContext';
+import { useTheme } from '../contexts/ThemeContext';
 import LoadingSpinner from '../components/LoadingSpinner';
 import ES from 'country-flag-icons/react/3x2/ES';
 import CataloniaFlagSvg from '../assets/flag-catalonia.svg';
@@ -16,6 +17,7 @@ const CataloniaFlag = ({ className }) => (
 const Profile = () => {
   const { currentUser, logout, updateUser } = useUser();
   const { t, language, setLanguage } = useTranslation();
+  const { isDark, setTheme, uiStyle, setUiStyle, uiStyles } = useTheme();
   const navigate = useNavigate();
   const [selectedColor, setSelectedColor] = useState(currentUser?.color || '#3b82f6');
   const [isSaving, setIsSaving] = useState(false);
@@ -49,6 +51,16 @@ const Profile = () => {
       setSelectedColor(currentUser?.color || '#3b82f6');
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  const handleStyleChange = async (styleId) => {
+    setUiStyle(styleId);
+    try {
+      const response = await api.patch('/users/me/style', { uiStyle: styleId });
+      updateUser({ ...currentUser, uiStyle: response.data.uiStyle });
+    } catch {
+      // Mantiene el estilo en localStorage aunque no haya sesión remota activa
     }
   };
 
@@ -119,14 +131,14 @@ const Profile = () => {
   const canChangePassword = currentUser?.permissions?.canChangePassword !== false;
 
   return (
-    <div className="space-y-6">
+    <div className="max-w-3xl mx-auto space-y-6">
       <div>
         <h1 className="text-2xl font-semibold text-gray-900 dark:text-gray-100">
           {t('profile.title')}
         </h1>
       </div>
 
-      <div className="card max-w-2xl">
+      <div className="card">
         <div className="flex items-center gap-6 mb-6">
           <div
             className="w-24 h-24 rounded-full flex items-center justify-center text-5xl"
@@ -309,6 +321,117 @@ const Profile = () => {
                   </div>
                 </div>
               )}
+            </div>
+          </div>
+
+          <div className="border-t border-gray-200 dark:border-gray-700"></div>
+
+          {/* Selector de Estilo de Interfaz y Modo Claro/Oscuro */}
+          <div className="bg-gray-50 dark:bg-gray-800/60 rounded p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+              <div className="flex items-center gap-2.5">
+                <LayoutGrid className="h-4 w-4 text-gray-500 dark:text-gray-400" />
+                <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                  Estilo de interfaz
+                </span>
+              </div>
+
+              <div
+                role="group"
+                aria-label="Modo de color"
+                className="inline-flex items-center rounded-lg border p-0.5 text-xs"
+                style={{
+                  background: 'var(--tc-surface)',
+                  borderColor: 'var(--tc-border)',
+                }}
+              >
+                <button
+                  type="button"
+                  onClick={() => setTheme(false)}
+                  className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-medium transition-colors"
+                  style={{
+                    background: !isDark ? 'var(--tc-surface-2)' : 'transparent',
+                    color: !isDark ? 'var(--tc-text-1)' : 'var(--tc-text-2)',
+                  }}
+                >
+                  <Sun className="h-3.5 w-3.5" />
+                  Claro
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTheme(true)}
+                  className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 font-medium transition-colors"
+                  style={{
+                    background: isDark ? 'var(--tc-surface-2)' : 'transparent',
+                    color: isDark ? 'var(--tc-text-1)' : 'var(--tc-text-2)',
+                  }}
+                >
+                  <Moon className="h-3.5 w-3.5" />
+                  Oscuro
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              {uiStyles.map((styleOpt) => {
+                const active = uiStyle === styleOpt.id;
+                const swatches = isDark ? styleOpt.swatches.dark : styleOpt.swatches.light;
+                return (
+                  <button
+                    key={styleOpt.id}
+                    type="button"
+                    onClick={() => handleStyleChange(styleOpt.id)}
+                    aria-pressed={active}
+                    className="text-left rounded-lg border p-3 transition-colors"
+                    style={{
+                      background: active ? 'var(--ui-accent-soft)' : 'var(--tc-surface)',
+                      borderColor: active ? 'var(--ui-accent)' : 'var(--tc-border)',
+                    }}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <span
+                          className="text-sm font-medium"
+                          style={{ color: 'var(--tc-text-1)' }}
+                        >
+                          {styleOpt.name}
+                        </span>
+                        <span
+                          className="ml-1.5 text-xs"
+                          style={{ color: 'var(--tc-text-3)' }}
+                        >
+                          {styleOpt.subtitle}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1" aria-hidden="true">
+                        {swatches.map((hex, i) => (
+                          <span
+                            key={i}
+                            className="w-3 h-3 rounded-full border"
+                            style={{
+                              backgroundColor: hex,
+                              borderColor: 'var(--tc-border-strong)',
+                            }}
+                          />
+                        ))}
+                        <span
+                          className="w-3 h-3 rounded-full border"
+                          style={{
+                            backgroundColor: 'var(--ui-accent)',
+                            borderColor: 'var(--tc-border-strong)',
+                          }}
+                        />
+                      </div>
+                    </div>
+                    <p
+                      className="mt-1 text-xs leading-snug"
+                      style={{ color: 'var(--tc-text-2)' }}
+                    >
+                      {styleOpt.description}
+                    </p>
+                  </button>
+                );
+              })}
             </div>
           </div>
 
