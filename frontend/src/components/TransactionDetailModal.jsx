@@ -14,12 +14,14 @@ import {
 } from 'lucide-react';
 import api from '../services/api';
 import { useTranslation } from '../contexts/TranslationContext';
+import { useUser } from '../contexts/UserContext';
 import ConfirmDeleteModal from './ConfirmDeleteModal';
 import ReceiptSection from './ReceiptSection';
 import { numberFormat } from '../utils/format';
 
 const TransactionDetailModal = ({ isOpen, onClose, transaction, onUpdate, onDelete }) => {
   const { t } = useTranslation();
+  const { currentUser } = useUser();
   const [isEditing, setIsEditing] = useState(false);
   const [subAccounts, setSubAccounts] = useState([]);
   const [categories, setCategories] = useState([]);
@@ -344,6 +346,10 @@ const TransactionDetailModal = ({ isOpen, onClose, transaction, onUpdate, onDele
                 <option value="">
                   {t('common.select')} {t('transactions.category').toLowerCase()}
                 </option>
+                {formData.category &&
+                  !availableCategories.some((c) => c.name === formData.category) && (
+                    <option value={formData.category}>{formData.category}</option>
+                  )}
                 {availableCategories.map((category) => (
                   <option key={category._id} value={category.name}>
                     {category.name}
@@ -436,41 +442,45 @@ const TransactionDetailModal = ({ isOpen, onClose, transaction, onUpdate, onDele
               />
             </div>
 
-            {formData.type === 'expense' && !formData.business && activeDebts.length > 0 && (
-              <div>
-                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                  <span className="flex items-center gap-1">
-                    <Link className="h-4 w-4" />
-                    {t('quickTransaction.associateDebt')}
-                  </span>
-                </label>
-                <select
-                  className="input-field"
-                  value={formData.debt || ''}
-                  onChange={(e) => {
-                    const debtId = e.target.value || null;
-                    const debt = activeDebts.find((d) => d._id === debtId);
-                    setFormData({
-                      ...formData,
-                      debt: debtId,
-                      subAccount: debt?.subAccount?._id || debt?.subAccount || formData.subAccount,
-                    });
-                  }}
-                >
-                  <option value="">{t('quickTransaction.noDebt')}</option>
-                  {activeDebts.map((debt) => (
-                    <option key={debt._id} value={debt._id}>
-                      {debt.name} ·{' '}
-                      {numberFormat({
-                        style: 'currency',
-                        currency: 'EUR',
-                      }).format(debt.remainingAmount)}{' '}
-                      {t('quickTransaction.pending')}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
+            {formData.type === 'expense' &&
+              !formData.business &&
+              activeDebts.length > 0 &&
+              (!transaction.user || transaction.user === currentUser?.id) && (
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
+                    <span className="flex items-center gap-1">
+                      <Link className="h-4 w-4" />
+                      {t('quickTransaction.associateDebt')}
+                    </span>
+                  </label>
+                  <select
+                    className="input-field"
+                    value={formData.debt || ''}
+                    onChange={(e) => {
+                      const debtId = e.target.value || null;
+                      const debt = activeDebts.find((d) => d._id === debtId);
+                      setFormData({
+                        ...formData,
+                        debt: debtId,
+                        subAccount:
+                          debt?.subAccount?._id || debt?.subAccount || formData.subAccount,
+                      });
+                    }}
+                  >
+                    <option value="">{t('quickTransaction.noDebt')}</option>
+                    {activeDebts.map((debt) => (
+                      <option key={debt._id} value={debt._id}>
+                        {debt.name} ·{' '}
+                        {numberFormat({
+                          style: 'currency',
+                          currency: 'EUR',
+                        }).format(debt.remainingAmount)}{' '}
+                        {t('quickTransaction.pending')}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
             <div>
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
@@ -785,6 +795,9 @@ const TransactionDetailModal = ({ isOpen, onClose, transaction, onUpdate, onDele
                   {transaction.subAccount
                     ? `${transaction.subAccount.account?.name ? transaction.subAccount.account.name + ' · ' : ''}${transaction.subAccount.name}`
                     : '-'}
+                  {transaction.user && transaction.user !== currentUser?.id && (
+                    <span className="ml-2 text-xs text-gray-400">· {transaction.user}</span>
+                  )}
                 </p>
               </div>
             </div>

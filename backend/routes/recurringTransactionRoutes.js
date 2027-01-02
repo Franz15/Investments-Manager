@@ -3,6 +3,7 @@ import RecurringTransaction from '../models/RecurringTransaction.js';
 import Transaction from '../models/Transaction.js';
 import { authenticateToken } from '../middleware/authMiddleware.js';
 import { processRecurringTransactions } from '../scheduler/recurringScheduler.js';
+import { findAccessibleSubAccount } from '../services/sharedAccountService.js';
 
 const router = express.Router();
 
@@ -76,6 +77,10 @@ router.post('/', authenticateToken, async (req, res) => {
       tags,
     } = req.body;
 
+    if (subAccount && !(await findAccessibleSubAccount(req.userId, subAccount))) {
+      return res.status(404).json({ error: 'Subcuenta no encontrada' });
+    }
+
     const nextDate = new Date(startDate);
 
     const rt = await RecurringTransaction.create({
@@ -109,6 +114,15 @@ router.put('/:id', authenticateToken, async (req, res) => {
   try {
     const rt = await RecurringTransaction.findOne({ _id: req.params.id, user: req.userId });
     if (!rt) return res.status(404).json({ error: 'No encontrado' });
+
+    const targetSub = req.body.subAccount !== undefined ? req.body.subAccount : rt.subAccount;
+    if (
+      (req.body.subAccount !== undefined || req.body.isActive === true) &&
+      targetSub &&
+      !(await findAccessibleSubAccount(req.userId, targetSub))
+    ) {
+      return res.status(404).json({ error: 'Subcuenta no encontrada' });
+    }
 
     const allowed = [
       'name',
@@ -159,6 +173,10 @@ router.post('/:id/trigger', authenticateToken, async (req, res) => {
   try {
     const rt = await RecurringTransaction.findOne({ _id: req.params.id, user: req.userId });
     if (!rt) return res.status(404).json({ error: 'No encontrado' });
+
+    if (rt.subAccount && !(await findAccessibleSubAccount(req.userId, rt.subAccount))) {
+      return res.status(404).json({ error: 'Subcuenta no encontrada' });
+    }
 
     const tx = await Transaction.create({
       user: rt.user,

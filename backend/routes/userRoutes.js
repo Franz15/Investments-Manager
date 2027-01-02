@@ -1,6 +1,8 @@
 import express from 'express';
 import bcrypt from 'bcryptjs';
 import User from '../models/User.js';
+import Account from '../models/Account.js';
+import RecurringTransaction from '../models/RecurringTransaction.js';
 import { authenticateToken } from '../middleware/authMiddleware.js';
 import { requireAdmin } from '../middleware/adminMiddleware.js';
 import { MODULES } from '../middleware/moduleMiddleware.js';
@@ -288,6 +290,9 @@ router.delete('/:userId', requireAdmin, async (req, res) => {
     }
 
     await User.deleteOne({ id: userId });
+    // Deja de contar como cotitular: si no, los demás verían una parte menor
+    await Account.updateMany({ members: userId }, { $pull: { members: userId } });
+    await RecurringTransaction.updateMany({ user: userId }, { isActive: false });
     res.json({ message: 'Usuario eliminado correctamente', userId });
   } catch (error) {
     console.error('Error al eliminar usuario:', error);

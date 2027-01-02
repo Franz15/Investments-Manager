@@ -543,6 +543,7 @@
   },
   "accounts": {
     "title": "Comptes",
+    "joint": "Conjunt",
     "newAccount": "Nou compte",
     "noAccounts": "No hi ha comptes registrats",
     "editAccount": "Editar compte",
@@ -584,6 +585,10 @@
       "description": "Descripció",
       "bankColor": "Color del banc",
       "bankColorDescription": "Aquest color s'usarà a les gràfiques per identificar el banc",
+      "sharedWith": "Cotitulars (compte conjunt)",
+      "sharedWithPlaceholder": "Usuaris separats per comes",
+      "saveError": "No s'ha pogut desar el compte",
+      "sharedWithDescription": "Els cotitulars veuen el compte i registren moviments. Al patrimoni el saldo es reparteix a parts iguals.",
       "initialBalance": "Saldo inicial (opcional)",
       "initialBalanceDescription": "Es crearà automàticament un subcompte de tipus \"Efectiu\" amb aquest saldo",
       "mainAccount": "Compte principal",
